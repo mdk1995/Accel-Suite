@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { analyzeRuns, RunAnalysis } from "../src/calibration/metrics";
 import { HALF_AXES, fitCorrections } from "../src/calibration/fit";
+import { NEUTRAL, TuningRun, directionalOf, tune } from "../src/calibration/tuning";
 import type { RunData } from "../src/calibration/runner";
 
 const NAMES: Record<number, string> = {
@@ -85,3 +86,38 @@ const same = runs.filter((r) => (r.run.protocol ?? 1) === latest);
 const combined = analyzeRuns(same.map((r) => r.run));
 if (same.length > 1) print(`${same.length} runs under protocol ${latest} combined`, combined);
 printFit(combined);
+
+// ---------- Precision tuning (fit v2) ----------
+// Runs without recorded settings are assumed neutral (true for runs made before
+// RawAccel was set up in the app); pass --no-assume to skip them instead.
+const assume = !process.argv.includes("--no-assume");
+const tuningRuns: TuningRun[] = same.map(({ name, run }) => ({
+  id: name,
+  createdAt: Date.parse(run.createdAt),
+  degPerCount: run.degPerCount,
+  settings: run.rawaccel ? directionalOf(run.rawaccel) : null,
+  trials: analyzeRuns([run]).trials,
+  included: true,
+}));
+const latestRun = same[same.length - 1]?.run;
+const current = latestRun?.rawaccel ? directionalOf(latestRun.rawaccel) : NEUTRAL;
+const t = tune(tuningRuns, current, { now: Date.now(), assumeNeutralUnknown: assume });
+const sgn = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`;
+console.log(`\n-- Precision tuning v2 (${t.runsUsed} runs, ${t.trials} flicks) --`);
+console.log(t.message);
+if (t.ok) {
+  console.log("            measured   95% range              applied share   proposed");
+  for (const h of HALF_AXES) {
+    const a = t.axes[h];
+    console.log(`${h.padEnd(10)}  ${sgn(a.measured).padStart(7)}   (${sgn(a.ci[0])} … ${sgn(a.ci[1])})`.padEnd(48) +
+      `${(a.weight * 100).toFixed(0).padStart(4)}%        ${sgn(a.proposed)}`);
+  }
+  const r = t.rotation;
+  console.log(`rotation    ${r.measured.toFixed(2)}°  (${r.ci[0].toFixed(2)}° … ${r.ci[1].toFixed(2)}°)`.padEnd(48) +
+    `${(r.weight * 100).toFixed(0).padStart(4)}%        ${r.proposed.toFixed(2)}° (CCW +)`);
+  console.log(`resolution: ±${(t.resolution * 100).toFixed(2)}% · effective flicks ${Math.round(t.effectiveTrials)} · ` +
+    `about ${t.flicksForOnePercent} more flicks for ±1%`);
+  const p = t.proposed;
+  console.log(`proposed RawAccel: sens ${p.sensitivity.toFixed(4)}, Y/X ${p.yxRatio.toFixed(4)}, L/R ${p.lrRatio.toFixed(4)}, ` +
+    `U/D ${p.udRatio.toFixed(4)}, rotation ${p.rotation.toFixed(2)}°`);
+}

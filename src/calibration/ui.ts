@@ -191,9 +191,9 @@ export function initCalibration() {
   document.addEventListener("rawaccel-setup-changed", updateRaLine);
 
   initAnalysis({
-    /** "Verify" button: a Quick test with the current settings. */
-    startQuickTest: () => {
-      $<HTMLSelectElement>("c-length").value = "quick";
+    /** "Next step" button: a Standard run with the newly applied settings, which joins the tuning data. */
+    startTest: () => {
+      $<HTMLSelectElement>("c-length").value = "standard";
       ($("calib-form") as HTMLFormElement).requestSubmit();
     },
   });

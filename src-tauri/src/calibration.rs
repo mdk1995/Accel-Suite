@@ -44,6 +44,25 @@ pub fn load_calibration_run(app: AppHandle, name: String) -> Result<Value, Strin
     serde_json::from_str(&text).map_err(|e| format!("{name} is not valid JSON: {e}"))
 }
 
+/// "Deletes" a run by moving it into `calibration/deleted/`, so a mistake can
+/// be undone by moving the file back. Returns the new path.
+#[tauri::command]
+pub fn delete_calibration_run(app: AppHandle, name: String) -> Result<String, String> {
+    if !is_run_name(&name) {
+        return Err("Invalid run name.".into());
+    }
+    let dir = runs_dir(&app)?;
+    let from = dir.join(&name);
+    if !from.is_file() {
+        return Err(format!("{name} not found."));
+    }
+    let bin = dir.join("deleted");
+    std::fs::create_dir_all(&bin).map_err(|e| e.to_string())?;
+    let to = bin.join(&name);
+    std::fs::rename(&from, &to).map_err(|e| e.to_string())?;
+    Ok(to.display().to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::is_run_name;

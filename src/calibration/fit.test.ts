@@ -19,7 +19,7 @@ describe("fitCorrections", () => {
       if (f.rotation.significant || HALF_AXES.some((h) => f.k[h].significant)) falsePositives++;
     }
     expect(falsePositives).toBeLessThanOrEqual(4); // ≤ 10% of 40, allows some sampling slack
-  });
+  }, 30_000); // 40 sessions × 2000 bootstrap fits: ~4–5 s alone, slower when the suite runs in parallel
 
   it("finds a weak downward direction and only that", () => {
     const model: PlayerModel = { ...BALANCED, gain: { ...BALANCED.gain, down: 0.88 } };

@@ -109,12 +109,28 @@ h2 { margin-top: 0; font-size: 1.15rem; }
 .pe-toolbar label { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; }
 .pe-toolbar label.check { font-weight: 400; }
 .pe-spacer { flex: 1; }
-.pe-chart { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); touch-action: none; user-select: none; }
+/* Drawn in real pixels (viewBox = element size), so text is a constant 13px. */
+.pe-chart { display: block; width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); touch-action: none; user-select: none; cursor: grab; }
+.pe-chart.pe-panning { cursor: grabbing; }
 .pe-grid line { stroke: var(--border); stroke-width: 1; }
 .pe-grid line.pe-one { stroke: var(--muted); stroke-dasharray: 4 4; }
-.pe-grid text { fill: var(--muted); font: 14px system-ui, sans-serif; }
+.pe-grid text { fill: var(--muted); font: 13px system-ui, sans-serif; }
+.pe-toolbar .pe-view { font-size: 0.85rem; }
+.pe-readout { pointer-events: none; }
+.pe-readout text { white-space: pre; }
+.pe-readout-bg { fill: var(--panel); stroke: var(--border); }
+.pe-readout text { fill: var(--fg); font: 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.pe-readout .pe-readout-title { font-weight: 700; fill: var(--accent); }
+.pe-zoom-in, .pe-zoom-out { min-width: 36px; font-weight: 700; }
 .pe-curve { fill: none; stroke: var(--accent); stroke-width: 3; }
 .pe-lut circle { fill: var(--muted); }
+.pe-grid line.pe-marker { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 4; }
+.pe-grid text.pe-marker-label { fill: var(--warn); font-weight: 600; }
+.speed-box {
+  display: grid; place-items: center; height: 160px; margin: 0.5rem 0; padding: 0.5rem; text-align: center;
+  border: 2px dashed var(--border); border-radius: 8px; cursor: pointer; font-weight: 600;
+}
+.speed-box[data-active="true"] { border-style: solid; border-color: var(--accent); }
 .pe-pt { cursor: grab; outline: none; }
 .pe-pt:active { cursor: grabbing; }
 .pe-hit { fill: transparent; }

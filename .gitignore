@@ -14,3 +14,6 @@ src-tauri/gen/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Local test fixtures (copies of personal calibration runs)
+public/__mock/

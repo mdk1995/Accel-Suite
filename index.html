@@ -77,6 +77,18 @@
               lookup table of up to 257 points. The overall Sensitivity setting still multiplies the whole curve.
             </p>
             <div id="point-editor"></div>
+
+            <div id="speed-test" hidden>
+              <h4>Measure my speed</h4>
+              <p class="hint" id="speed-help">
+                Click the box, then for about 5 seconds flick and swipe the way you do in your fastest fights. Press Esc
+                when you're done. Your top speeds are marked on the chart and the view is resized to fit them.
+              </p>
+              <div id="speed-box" class="speed-box" tabindex="0" role="button" aria-describedby="speed-help">
+                Click here to start
+              </div>
+              <p id="speed-result" class="status" role="status" aria-live="polite"></p>
+            </div>
           </section>
         </div>
       </section>
@@ -203,45 +215,67 @@
         </div>
 
         <section id="calib-analysis" class="analysis" aria-labelledby="an-title">
-          <h3 id="an-title">Directional analysis</h3>
+          <h3 id="an-title">Precision tuning</h3>
           <p class="hint">
-            Combines your saved runs that used the same RawAccel settings, and suggests a correction only where the
-            difference is bigger than the measurement noise.
+            Combines the runs you choose below — even ones recorded with different RawAccel settings — and suggests
+            a directional rebalance. Each direction is corrected in proportion to how precisely it's measured, so
+            small but real differences (1–5%) are acted on and noise isn't. Your overall sensitivity stays the same.
           </p>
+
           <div class="row">
-            <label for="an-group">Runs</label>
-            <select id="an-group"></select>
+            <label for="tu-halflife">Weight recent runs more</label>
+            <select id="tu-halflife">
+              <option value="">Off — all selected runs count equally</option>
+              <option value="30">Older runs fade over ~30 days</option>
+              <option value="14">Older runs fade over ~14 days</option>
+              <option value="7">Older runs fade over ~7 days</option>
+              <option value="3">Older runs fade over ~3 days</option>
+            </select>
+            <label class="check"><input type="checkbox" id="tu-assume" />
+              Runs without recorded settings were on neutral RawAccel settings</label>
             <button type="button" id="an-refresh">Refresh</button>
           </div>
+
+          <table class="results tu-runs">
+            <caption class="hint">
+              Saved runs. Untick a run to leave it out; Delete moves it to a "deleted" folder (it can be moved back).
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Use</th><th scope="col">Recorded</th><th scope="col">Test instructions</th>
+                <th scope="col">RawAccel settings</th><th scope="col">Flicks</th><th scope="col">Hits</th>
+                <th scope="col">Median error</th><th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="tu-runs"></tbody>
+          </table>
+
           <p id="an-verdict" class="status" role="status" aria-live="polite"></p>
 
           <div id="an-details" hidden>
             <table class="results">
               <caption class="hint">
-                Multiplier per half-axis (×1.000 = no change) with its 99% range. Only "significant" rows are applied,
-                at 60% strength, limited to ×0.80–×1.25.
+                Change per direction versus your current settings. "Applied" is how much of the measured change is
+                used: close to 100% when it's measured precisely, less when it's uncertain. Each apply changes a
+                direction by at most 5% (rotation 3°), so repeated tuning converges step by step.
               </caption>
-              <thead><tr><th scope="col">Direction</th><th scope="col">Measured</th><th scope="col">99% range</th><th scope="col">Would apply</th><th scope="col">Verdict</th></tr></thead>
+              <thead>
+                <tr>
+                  <th scope="col">Direction</th><th scope="col">Measured</th><th scope="col">95% range</th>
+                  <th scope="col">Applied</th><th scope="col">Proposed change</th>
+                </tr>
+              </thead>
               <tbody id="an-k"></tbody>
             </table>
-
-            <table class="results">
-              <caption class="hint">First-flick reach per direction, measured and predicted after the change.</caption>
-              <thead><tr><th scope="col">Direction</th><th scope="col">Now</th><th scope="col">Predicted</th></tr></thead>
-              <tbody id="an-reach"></tbody>
-            </table>
+            <p id="tu-precision" class="hint"></p>
 
             <div id="an-apply" hidden>
               <h4>Apply the suggestion</h4>
               <p id="an-new" class="hint"></p>
               <ul id="an-notes" class="hint"></ul>
-              <label class="check" id="an-assume-wrap" hidden>
-                <input type="checkbox" id="an-assume" />
-                These runs don't record your RawAccel settings. I haven't changed RawAccel since — use the current settings.
-              </label>
               <div class="row">
                 <label for="an-name">Profile name</label>
-                <input id="an-name" maxlength="64" value="Directional" />
+                <input id="an-name" maxlength="64" value="Tuned" />
                 <button type="button" id="an-save">Save as profile</button>
                 <button type="button" id="an-save-apply" class="primary">Save and apply</button>
               </div>
@@ -249,9 +283,11 @@
             </div>
 
             <div id="an-verify" hidden>
-              <h4>Check it worked</h4>
-              <p class="hint">Run a short test with the new settings. The comparison below appears once it's done.</p>
-              <button type="button" id="an-verify-btn">Start a Quick verify test</button>
+              <h4>Next step</h4>
+              <p class="hint">
+                Play a run with the new settings. It joins the data above, so the next suggestion refines this one.
+              </p>
+              <button type="button" id="an-verify-btn">Start a Standard test now</button>
             </div>
           </div>
 

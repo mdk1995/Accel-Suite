@@ -92,8 +92,13 @@ function syncForm() {
         curve.lutPoints = points;
         curve.lutInterp = interp;
       },
+      onMeasure: () => {
+        $("speed-test").hidden = false;
+        $("speed-box").focus();
+      },
     });
     pointEditor.set(curve.lutPoints, curve.lutInterp);
+    showSpeedMarkers(loadSpeeds());
   }
   renderFields();
   redraw();
@@ -102,6 +107,102 @@ function syncForm() {
 function redraw() {
   if (curve.mode === "lut") return; // the point editor draws its own chart
   $("graph-summary").textContent = drawGraph($<HTMLCanvasElement>("graph"), curve);
+}
+
+// ---------- Speed test (point editor) ----------
+interface SavedSpeeds { p95: number; top: number; at: string }
+const SPEED_KEY = "measured-speeds";
+
+function loadSpeeds(): SavedSpeeds | null {
+  try {
+    return JSON.parse(localStorage.getItem(SPEED_KEY) ?? "null");
+  } catch {
+    return null;
+  }
+}
+
+function showSpeedMarkers(s: SavedSpeeds | null) {
+  if (!s || !pointEditor) return;
+  pointEditor.setMarkers([
+    { x: s.p95, label: `95%: ${s.p95.toFixed(0)}` },
+    { x: s.top, label: `top: ${s.top.toFixed(0)}` },
+  ]);
+}
+
+{
+  const box = $("speed-box");
+  const result = $("speed-result");
+  const MAX_MS = 30_000;
+  let stop: (() => void) | null = null;
+  let samples: import("./speed-test").Sample[] = [];
+  let active: Curve | null = null;
+  let timer = 0;
+
+  const start = async () => {
+    if (stop) return;
+    const { captureSpeeds } = await import("./speed-test");
+    // What RawAccel is doing right now, so its scaling can be undone.
+    active = null;
+    try {
+      active = (await invoke<{ curve: Curve | null }>("read_rawaccel_curve")).curve;
+    } catch {
+      /* not set up: deltas are taken as-is */
+    }
+    samples = [];
+    stop = captureSpeeds(box, (s) => samples.push(s));
+    const lockable = box as HTMLElement & { requestPointerLock(o?: object): Promise<void> };
+    try {
+      try {
+        await lockable.requestPointerLock({ unadjustedMovement: true });
+      } catch {
+        await lockable.requestPointerLock(); // raw (unadjusted) input not offered: plain lock
+      }
+    } catch (e) {
+      stop();
+      stop = null;
+      result.textContent = `Couldn't capture the mouse here (${e instanceof Error ? e.message : e}).`;
+      return;
+    }
+    box.dataset.active = "true";
+    box.textContent = "Flick fast for ~5 seconds, then press Esc";
+    timer = window.setTimeout(() => document.exitPointerLock(), MAX_MS);
+  };
+
+  document.addEventListener("pointerlockchange", async () => {
+    if (document.pointerLockElement === box || !stop) return;
+    clearTimeout(timer);
+    stop();
+    stop = null;
+    box.dataset.active = "false";
+    box.textContent = "Click here to measure again";
+    const { reportSpeeds, summarize } = await import("./speed-test");
+    const s = summarize(reportSpeeds(samples, active), active);
+    if (!s) {
+      result.textContent = "Not enough movement recorded. Try again and move the mouse more.";
+      return;
+    }
+    const saved: SavedSpeeds = { p95: s.p95, top: s.top, at: new Date().toISOString() };
+    localStorage.setItem(SPEED_KEY, JSON.stringify(saved));
+    showSpeedMarkers(saved);
+    const range = pointEditor?.showUpTo(s.top);
+    result.textContent =
+      `Top speed ${s.top.toFixed(1)} counts/ms (fastest 0.1% of reports; single peak ${s.max.toFixed(1)}). ` +
+      `95% of your movement is below ${s.p95.toFixed(1)}, typical ${s.median.toFixed(1)}. ` +
+      (range ? `Chart range set to 0–${range}. ` : "") +
+      (active
+        ? s.approximate
+          ? "· Your active RawAccel acceleration was undone approximately."
+          : "· Your active RawAccel settings were taken into account."
+        : "· RawAccel settings couldn't be read, so speeds are as received.");
+  });
+
+  box.addEventListener("click", start);
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      start();
+    }
+  });
 }
 
 /** Validates and prepares the curve for RawAccel; null (with a message) if invalid. */

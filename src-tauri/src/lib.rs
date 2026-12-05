@@ -51,6 +51,7 @@ pub fn run() {
             calibration::save_calibration_run,
             calibration::list_calibration_runs,
             calibration::load_calibration_run,
+            calibration::delete_calibration_run,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Accel Suite");
