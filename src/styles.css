@@ -377,7 +377,7 @@ td[data-verdict="worse"] { color: var(--warn); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
 /* Charts grow with the window: everything above and below them stays visible. */
-svg.chart { display: block; width: 100%; height: clamp(340px, calc(100vh - 330px), 760px); }
+svg.chart { display: block; width: 100%; height: clamp(300px, calc(80vh - 264px), 610px); }
 
 /* Sliders: drawn here so the thumb travels the full track (the native one
    leaves a strip of empty track past the thumb at max). --p is 0..1, kept in
