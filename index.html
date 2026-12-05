@@ -132,13 +132,32 @@
       <!-- DPI -->
       <section role="tabpanel" id="panel-dpi" aria-labelledby="tab-dpi" hidden>
         <h2 class="sr-only">Mouse DPI</h2>
+        <p class="status" role="note" style="color: var(--warn)">
+          <strong>This section is a work in progress and as such it is not recommended to change anything here. Do so
+          at your own risk.</strong>
+        </p>
         <p class="hint">
-          Detects mice supported by the OpenMouse protocol library. Changing DPI from here is not enabled yet:
-          it is being built and tested before it ever writes to your mouse.
+          Reads and sets DPI on mice supported by the open-source OpenMouse protocol drivers. Scan, connect to your
+          mouse, then type a DPI and set it. The mouse stores it like its own software would.
         </p>
         <p id="bridge-status" class="status" aria-live="polite"></p>
         <button id="scan">Scan for mice</button>
         <ul id="device-list" class="list" aria-label="Detected devices"></ul>
+
+        <form id="dpi-form" class="stack" hidden>
+          <h3 id="dpi-mouse"></h3>
+          <p id="dpi-current" class="status" aria-live="polite"></p>
+          <label for="dpi-value">New DPI</label>
+          <div class="pair">
+            <input id="dpi-value" type="number" min="50" max="64000" step="1" required aria-describedby="dpi-limits" />
+            <button id="dpi-set" type="submit">Set DPI</button>
+          </div>
+          <small id="dpi-limits" class="hint"></small>
+          <div class="pair">
+            <button id="dpi-reread" type="button">Read again</button>
+            <button id="dpi-disconnect" type="button">Disconnect</button>
+          </div>
+        </form>
       </section>
 
       <!-- DDA: Dynamic Directional Aim -->
@@ -171,7 +190,7 @@
           <select id="c-preset"></select>
 
           <label for="c-sens">In-game sensitivity</label>
-          <input id="c-sens" type="number" min="0.001" step="0.001" required />
+          <input id="c-sens" type="number" min="0.0001" step="any" required />
 
           <label for="c-dpi">Mouse DPI</label>
           <input id="c-dpi" type="number" min="50" max="64000" step="50" required />

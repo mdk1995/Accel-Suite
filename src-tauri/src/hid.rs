@@ -16,6 +16,9 @@ pub struct HidDevice {
     pub usage_page: u16,
     pub usage: u16,
     pub interface_number: i32,
+    /// Report descriptor, when the collection could be opened (Windows keeps
+    /// the pointer and keyboard collections to itself).
+    pub descriptor: Option<Vec<u8>>,
 }
 
 fn api() -> Result<HidApi, String> {
@@ -43,6 +46,10 @@ pub fn hid_list() -> Result<Vec<HidDevice>, String> {
             usage_page: d.usage_page(),
             usage: d.usage(),
             interface_number: d.interface_number(),
+            descriptor: d.open_device(&api).ok().and_then(|dev| {
+                let mut buf = vec![0u8; 4096];
+                dev.get_report_descriptor(&mut buf).ok().map(|n| buf[..n].to_vec())
+            }),
         })
         .collect())
 }

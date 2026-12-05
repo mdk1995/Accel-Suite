@@ -440,9 +440,9 @@ export class PointEditor {
       if (i === this.selected) tr.className = "pe-row-sel";
       tr.innerHTML = `
         <th scope="row">${i + 1}</th>
-        <td><input type="number" step="0.01" min="${POINT_LIMITS.minX}" max="${POINT_LIMITS.maxX}"
+        <td><input type="number" step="any" min="${POINT_LIMITS.minX}" max="${POINT_LIMITS.maxX}"
              aria-label="Point ${i + 1} speed" value="${fmtX(x)}" /></td>
-        <td><input type="number" step="0.001" min="${POINT_LIMITS.minY}" max="${POINT_LIMITS.maxY}"
+        <td><input type="number" step="any" min="${POINT_LIMITS.minY}" max="${POINT_LIMITS.maxY}"
              aria-label="Point ${i + 1} sensitivity" value="${fmtY(y)}" /></td>
         <td><button type="button" aria-label="Remove point ${i + 1}">Remove</button></td>`;
       const [ix, iy] = tr.querySelectorAll("input");

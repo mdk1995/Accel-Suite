@@ -1,7 +1,7 @@
 # Accel Suite
 
 Accessible GUI for mouse acceleration curves (via the official, signed
-[RawAccel](https://github.com/RawAccelOfficial/rawaccel) driver) and, later,
+[RawAccel](https://github.com/RawAccelOfficial/rawaccel) driver) and
 mouse DPI (via [`@openmouse/protocol`](https://github.com/OpenMouse-Project/mouse-protocol)).
 
 ## How it works
@@ -12,7 +12,7 @@ mouse DPI (via [`@openmouse/protocol`](https://github.com/OpenMouse-Project/mous
 | Custom curves | "Custom (points)": drag or type control points; a monotone-cubic, natural-cubic or linear spline runs through them and is sampled adaptively into RawAccel's lookup table (≤ 257 points, applied as sensitivity, typically < 0.01% from the spline). Order, spacing and ranges are validated before writing, since RawAccel itself doesn't check them. |
 | Driver status | Read-only `GET_VERSION` ioctl on `\\.\rawaccel`. |
 | Rate limit | Enforced by the RawAccel driver itself (`WRITE_DELAY = 1000` ms per write). |
-| DPI | **Detection only** for now: shows which connected mice an OpenMouse driver supports. Writing is disabled until a hidapi-backed WebHID adapter is built and hardware-tested. |
+| DPI | The OpenMouse WebHID drivers run unchanged on a WebHID stand-in (`src/hid-shim.ts`) backed by Rust hidapi sessions (`hid_session.rs`): report descriptors are parsed into WebHID collections, writes are routed to the collection that declares the report, and input reports stream as events. Connect, read and set DPI from the DPI tab. |
 | OpenMouse Bridge | Optional, installed separately (no license published yet, so not bundled). Detected on `127.0.0.1:17846`. |
 | Profiles | Saved as JSON in the app data folder. Per-game auto-switching is planned. |
 

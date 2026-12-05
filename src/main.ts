@@ -64,7 +64,7 @@ function renderFields() {
       <div class="pair">
         <input type="range" id="${id}-range" min="${f.min}" max="${f.max}" step="${f.step}"
                aria-label="${f.label} slider" aria-describedby="${id}-help" />
-        <input type="number" id="${id}" min="${f.min}" max="${f.max}" step="${f.step}" aria-describedby="${id}-help" />
+        <input type="number" id="${id}" min="${f.min}" max="${f.max}" step="any" aria-describedby="${id}-help" />
       </div>
       <small id="${id}-help" class="hint">${f.help}</small>`;
     const range = wrap.querySelector<HTMLInputElement>(`#${id}-range`)!;
@@ -393,9 +393,18 @@ $("scan").addEventListener("click", async () => {
     ul.replaceChildren();
     for (const m of mice) {
       const li = document.createElement("li");
-      li.textContent = `${m.name} (${hex(m.vendorId)}:${hex(m.productId)}): ${
+      const text = document.createElement("span");
+      text.textContent = `${m.name} (${hex(m.vendorId)}:${hex(m.productId)}): ${
         m.brand ? `supported: ${m.brand} driver` : "no OpenMouse driver"
       }`;
+      li.append(text);
+      if (m.devices.length) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = "Connect";
+        btn.addEventListener("click", () => connectMouse(m));
+        li.append(" ", btn);
+      }
       ul.append(li);
     }
     if (!mice.length) ul.innerHTML = `<li class="hint">No HID devices found.</li>`;
@@ -500,4 +509,71 @@ invoke<Profile[]>("list_profiles").then(renderProfiles).catch(() => {});
 // The calibration analysis can create profiles too.
 document.addEventListener("profiles-changed", () => {
   invoke<Profile[]>("list_profiles").then(renderProfiles).catch(() => {});
+});
+
+
+// ---------- DPI: connected mouse ----------
+let mouseConn: import("./dpi").MouseConnection | null = null;
+let mouseLimits: import("./dpi").DpiLimits | null = null;
+
+async function showMouseState() {
+  const out = $("dpi-current");
+  out.textContent = "Reading…";
+  try {
+    const s = await mouseConn!.read();
+    mouseLimits = s.limits;
+    out.textContent = `Current DPI: ${s.dpi}${s.dpiY && s.dpiY !== s.dpi ? ` × ${s.dpiY}` : ""}${
+      s.pollingRateHz ? `, polling ${s.pollingRateHz} Hz` : ""}`;
+    const input = $<HTMLInputElement>("dpi-value");
+    input.min = String(s.limits.min);
+    input.max = String(s.limits.max);
+    input.step = String(s.limits.step);
+    input.value = String(s.dpi);
+    $<HTMLButtonElement>("dpi-set").disabled = !s.canSetDpi;
+    $("dpi-limits").textContent = s.canSetDpi
+      ? s.limits.values?.length
+        ? `Allowed values: ${s.limits.values.join(", ")}.`
+        : `${s.limits.min}–${s.limits.max} DPI in steps of ${s.limits.step}.`
+      : "This mouse's driver can read DPI but not set it.";
+  } catch (err) {
+    out.textContent = `Couldn't read the mouse: ${err}`;
+  }
+}
+
+async function connectMouse(m: import("./dpi").Detected) {
+  const { MouseConnection } = await loadDpi();
+  await mouseConn?.close();
+  mouseConn = null;
+  const form = $<HTMLFormElement>("dpi-form");
+  form.hidden = false;
+  $("dpi-mouse").textContent = m.name;
+  $("dpi-current").textContent = "Connecting…";
+  try {
+    mouseConn = await MouseConnection.connect(m);
+    await showMouseState();
+  } catch (err) {
+    $("dpi-current").textContent = `Couldn't connect: ${err}`;
+  }
+}
+
+$("dpi-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!mouseConn || !mouseLimits) return;
+  const { snapDpi } = await loadDpi();
+  const want = snapDpi(Number($<HTMLInputElement>("dpi-value").value), mouseLimits);
+  const out = $("dpi-current");
+  out.textContent = `Setting ${want} DPI…`;
+  try {
+    const got = await mouseConn.setDpi(want);
+    out.textContent = `DPI set to ${got}.`;
+    setTimeout(() => void showMouseState(), 400);
+  } catch (err) {
+    out.textContent = `Couldn't set DPI: ${err}`;
+  }
+});
+$("dpi-reread").addEventListener("click", () => void (mouseConn && showMouseState()));
+$("dpi-disconnect").addEventListener("click", async () => {
+  await mouseConn?.close();
+  mouseConn = null;
+  $<HTMLFormElement>("dpi-form").hidden = true;
 });

@@ -1,6 +1,7 @@
 mod bridge;
 mod calibration;
 mod hid;
+mod hid_session;
 mod mouse_monitor;
 mod personalization;
 mod profiles;
@@ -36,6 +37,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(ApplyLock::default())
         .manage(mouse_monitor::MouseMonitor::default())
+        .manage(hid_session::HidSessions::default())
         .setup(|_app| {
             // Square window corners on Windows 11 (the whole app is square).
             #[cfg(windows)]
@@ -63,6 +65,11 @@ pub fn run() {
             hid::hid_get_feature,
             hid::hid_write,
             hid::hid_read,
+            hid_session::hid_open,
+            hid_session::hid_close,
+            hid_session::hid_session_write,
+            hid_session::hid_session_send_feature,
+            hid_session::hid_session_get_feature,
             bridge::bridge_status,
             personalization::get_personalization,
             personalization::open_color_settings,

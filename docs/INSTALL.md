@@ -38,6 +38,9 @@ replaces the old version and keeps your profiles and runs.
 - **DDA tab:** set your game's sensitivity, DPI and FOV, play a few runs, then
   apply the suggestion under Precision tuning. Each new run is compared with
   the previous one (+/− accuracy, precision and every setting).
+- **DPI tab:** scan, connect to your mouse, type a DPI and set it. Works with
+  mice that have an OpenMouse driver; close the maker's own software first so
+  the two don't fight over the mouse.
 - **Setup tab:** theme, transparency and window glass.
 
 ## Other programs and sources
@@ -45,10 +48,10 @@ replaces the old version and keeps your profiles and runs.
 | Program | What Accel Suite uses it for | Source | License |
 | --- | --- | --- | --- |
 | RawAccel | Acceleration driver and `writer.exe`, which applies settings. Installed separately. | <https://github.com/RawAccelOfficial/rawaccel> | MIT |
-| OpenMouse protocol (`@openmouse/protocol`) | Detecting which connected mice support DPI control. Bundled. | <https://github.com/OpenMouse-Project/mouse-protocol> | AGPL-3.0-or-later |
+| OpenMouse protocol (`@openmouse/protocol`) | Reading and setting DPI on supported mice. Bundled. | <https://github.com/OpenMouse-Project/mouse-protocol> | AGPL-3.0-or-later |
 | OpenMouse Bridge | Optional local service for DPI (detected on `127.0.0.1:17846`). Installed separately, not bundled. | <https://github.com/OpenMouse-Project> | not yet published |
 | Tauri | App framework | <https://github.com/tauri-apps/tauri> | MIT / Apache-2.0 |
 | Microsoft WebView2 | Renders the interface | <https://developer.microsoft.com/microsoft-edge/webview2/> | Microsoft |
 
-Because the OpenMouse protocol package is AGPL-3.0, distributing Accel Suite
-with it means offering its source code under compatible terms.
+Accel Suite itself is open source under AGPL-3.0-or-later, matching the
+OpenMouse protocol package it bundles.
