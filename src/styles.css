@@ -30,6 +30,8 @@
 }
 
 * { box-sizing: border-box; }
+/* `hidden` must win over any display rule (e.g. label.check is display:flex). */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--fg); }
 
 .skip { position: absolute; left: -999px; }
@@ -100,6 +102,33 @@ h2 { margin-top: 0; font-size: 1.15rem; }
 }
 .spike-area[data-active="true"] { border-style: solid; border-color: var(--accent); }
 .spike-result { white-space: pre-wrap; font: 0.95rem/1.5 ui-monospace, Consolas, monospace; margin: 0; }
+
+/* ---------- Point curve editor ---------- */
+.curve-layout:has(#point-editor-wrap:not([hidden])) { grid-template-columns: minmax(230px, 280px) 1fr; }
+.pe-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin-bottom: 0.5rem; }
+.pe-toolbar label { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; }
+.pe-toolbar label.check { font-weight: 400; }
+.pe-spacer { flex: 1; }
+.pe-chart { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); touch-action: none; user-select: none; }
+.pe-grid line { stroke: var(--border); stroke-width: 1; }
+.pe-grid line.pe-one { stroke: var(--muted); stroke-dasharray: 4 4; }
+.pe-grid text { fill: var(--muted); font: 14px system-ui, sans-serif; }
+.pe-curve { fill: none; stroke: var(--accent); stroke-width: 3; }
+.pe-lut circle { fill: var(--muted); }
+.pe-pt { cursor: grab; outline: none; }
+.pe-pt:active { cursor: grabbing; }
+.pe-hit { fill: transparent; }
+.pe-dot { fill: var(--panel); stroke: var(--accent); stroke-width: 2.5; }
+.pe-pt.pe-sel .pe-dot { fill: var(--accent); }
+.pe-pt:focus-visible .pe-dot { stroke: var(--focus); stroke-width: 4; }
+.pe-table input[type="number"] { width: 7rem; }
+.pe-table tr.pe-row-sel th { color: var(--accent); }
+.pe-add { margin-top: 0.25rem; }
+@media (forced-colors: active) {
+  .pe-curve { stroke: CanvasText; }
+  .pe-dot { fill: Canvas; stroke: CanvasText; }
+  .pe-pt.pe-sel .pe-dot { fill: Highlight; }
+}
 
 .calib-grid { display: grid; grid-template-columns: max-content minmax(180px, 320px); gap: 0.6rem 1rem; align-items: center; margin: 1rem 0; }
 .calib-grid .span { grid-column: 1 / -1; }

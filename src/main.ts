@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Curve, DEFAULT_CURVE, FIELDS, PRESETS, drawGraph } from "./curve";
+import { Curve, DEFAULT_CURVE, FIELDS, PRESETS, drawGraph, withLutData } from "./curve";
+import { PointEditor } from "./point-editor";
+import { POINT_LIMITS, simplify, validatePoints } from "./spline";
 import { initCalibration } from "./calibration/ui";
 // The DPI module pulls in every OpenMouse driver; load it only when scanning.
 const loadDpi = () => import("./dpi");
@@ -74,15 +76,44 @@ function renderFields() {
   }
 }
 
+// Point-based editor, created the first time "Custom (points)" is chosen.
+let pointEditor: PointEditor | null = null;
+
 function syncForm() {
   $<HTMLSelectElement>("mode").value = curve.mode;
   $<HTMLInputElement>("gain").checked = curve.gain;
+  const lut = curve.mode === "lut";
+  $("graph-figure").hidden = lut;
+  $("point-editor-wrap").hidden = !lut;
+  $("gain-wrap").hidden = lut; // a point table is always applied as sensitivity
+  if (lut) {
+    pointEditor ??= new PointEditor($("point-editor"), {
+      onChange: (points, interp) => {
+        curve.lutPoints = points;
+        curve.lutInterp = interp;
+      },
+    });
+    pointEditor.set(curve.lutPoints, curve.lutInterp);
+  }
   renderFields();
   redraw();
 }
 
 function redraw() {
+  if (curve.mode === "lut") return; // the point editor draws its own chart
   $("graph-summary").textContent = drawGraph($<HTMLCanvasElement>("graph"), curve);
+}
+
+/** Validates and prepares the curve for RawAccel; null (with a message) if invalid. */
+function prepared(status: HTMLElement): Curve | null {
+  if (curve.mode === "lut") {
+    const err = validatePoints(curve.lutPoints);
+    if (err) {
+      status.textContent = `Not applied: ${err}`;
+      return null;
+    }
+  }
+  return withLutData(curve);
 }
 
 $<HTMLSelectElement>("mode").addEventListener("change", (e) => {
@@ -111,15 +142,44 @@ $("reset").addEventListener("click", () => {
   $("apply-status").textContent = "Defaults loaded. Press Apply to use them.";
 });
 
+// Pull the curve RawAccel is currently using into the editor (incl. tables).
+$("load-rawaccel").addEventListener("click", async () => {
+  const status = $("apply-status");
+  try {
+    const res = await invoke<{ curve: Curve | null; message: string | null }>("read_rawaccel_curve");
+    if (!res.curve) {
+      status.textContent = res.message ?? "Couldn't read RawAccel's settings.";
+      return;
+    }
+    curve = { ...DEFAULT_CURVE, ...res.curve };
+    if (curve.mode === "lut") {
+      // A dense table (up to 257 points) becomes a handful of editable points.
+      if (curve.lutPoints.length > POINT_LIMITS.maxPoints || curve.lutPoints.length > 24) {
+        curve.lutPoints = simplify(curve.lutPoints, 0.002);
+      }
+      if (curve.lutPoints.length < 2) curve.lutPoints = DEFAULT_CURVE.lutPoints;
+    } else {
+      curve.lutPoints = DEFAULT_CURVE.lutPoints;
+      curve.lutInterp = DEFAULT_CURVE.lutInterp;
+    }
+    syncForm();
+    status.textContent = "Loaded your current RawAccel settings.";
+  } catch (e) {
+    status.textContent = `Couldn't read RawAccel's settings: ${e}`;
+  }
+});
+
 $("curve-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const btn = $<HTMLButtonElement>("apply");
   const status = $("apply-status");
+  const ready = prepared(status);
+  if (!ready) return;
   btn.disabled = true;
   btn.setAttribute("aria-busy", "true");
   status.textContent = "Applying… (the driver takes about a second)";
   try {
-    status.textContent = await invoke<string>("apply_curve", { curve });
+    status.textContent = await invoke<string>("apply_curve", { curve: ready });
   } catch (err) {
     status.textContent = `Not applied: ${err}`;
   } finally {
@@ -170,6 +230,8 @@ function renderProfiles(list: Profile[]) {
     load.setAttribute("aria-label", `Load profile ${p.name}`);
     load.addEventListener("click", () => {
       curve = { ...DEFAULT_CURVE, ...p.curve };
+      // Profiles from before point curves existed carry an empty point list.
+      if (!curve.lutPoints || curve.lutPoints.length < 2) curve.lutPoints = DEFAULT_CURVE.lutPoints;
       syncForm();
       selectTab($("tab-curve") as HTMLButtonElement);
       $("apply-status").textContent = `Profile "${p.name}" loaded. Press Apply to use it.`;
@@ -190,7 +252,7 @@ $("profile-form").addEventListener("submit", async (e) => {
   const dpiRaw = $<HTMLInputElement>("profile-dpi").value;
   const profile: Profile = {
     name: $<HTMLInputElement>("profile-name").value.trim(),
-    curve: { ...curve },
+    curve: withLutData({ ...curve, lutPoints: curve.lutPoints.map((p) => [p[0], p[1]]) }),
     dpi: dpiRaw ? Number(dpiRaw) : null,
     apps: [],
   };

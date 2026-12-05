@@ -42,11 +42,12 @@
               <option value="classic">Classic</option>
               <option value="natural">Natural</option>
               <option value="power">Power</option>
+              <option value="lut">Custom (points)</option>
             </select>
 
             <div id="fields"></div>
 
-            <label class="check"><input type="checkbox" id="gain" name="gain" checked /> Gain mode (smoother, recommended)</label>
+            <label class="check" id="gain-wrap"><input type="checkbox" id="gain" name="gain" checked /> Gain mode (smoother, recommended)</label>
 
             <details>
               <summary>Advanced</summary>
@@ -56,17 +57,27 @@
             <div class="actions">
               <button type="submit" id="apply" class="primary">Apply</button>
               <button type="button" id="reset">Reset to default</button>
+              <button type="button" id="load-rawaccel">Load from RawAccel</button>
             </div>
             <p id="apply-status" class="status" role="status" aria-live="polite"></p>
           </form>
 
-          <figure class="graph">
+          <figure class="graph" id="graph-figure">
             <canvas id="graph" width="560" height="380" role="img" aria-label="Sensitivity curve graph" aria-describedby="graph-summary"></canvas>
             <figcaption>
               Sensitivity multiplier vs. mouse speed (counts/ms). Approximate preview — RawAccel computes the exact curve.
               <p id="graph-summary" class="hint"></p>
             </figcaption>
           </figure>
+
+          <section id="point-editor-wrap" class="graph" aria-labelledby="pe-title" hidden>
+            <h3 id="pe-title">Custom curve</h3>
+            <p class="hint">
+              Sensitivity at each mouse speed. Between your points the app draws a spline; RawAccel gets it as a
+              lookup table of up to 257 points. The overall Sensitivity setting still multiplies the whole curve.
+            </p>
+            <div id="point-editor"></div>
+          </section>
         </div>
       </section>
 

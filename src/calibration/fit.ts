@@ -316,5 +316,7 @@ export function settingsKey(c: Curve | null | undefined): string {
   const r = (v: number) => (Math.round(v * 1e4) / 1e4).toString();
   return [c.mode, c.gain, r(c.sensitivity), r(c.acceleration), r(c.exponentClassic), r(c.decayRate),
     r(c.limit), r(c.scale), r(c.exponentPower), r(c.inputOffset), r(c.cap),
-    r(c.yxRatio), r(c.lrRatio), r(c.udRatio), r(c.rotation)].join("|");
+    r(c.yxRatio), r(c.lrRatio), r(c.udRatio), r(c.rotation),
+    // A point curve is defined by its table, not the parameters above.
+    c.mode === "lut" ? (c.lutData ?? []).map(r).join(",") : ""].join("|");
 }

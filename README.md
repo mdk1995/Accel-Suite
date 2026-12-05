@@ -9,6 +9,7 @@ mouse DPI (via [`@openmouse/protocol`](https://github.com/OpenMouse-Project/mous
 | Part | How |
 | --- | --- |
 | Curves | Edits a copy of RawAccel's `settings.json` (profile 0, horizontal/whole args + Output DPI) and applies it with RawAccel's own `writer.exe`. The driver is never modified. |
+| Custom curves | "Custom (points)": drag or type control points; a monotone-cubic, natural-cubic or linear spline runs through them and is sampled adaptively into RawAccel's lookup table (≤ 257 points, applied as sensitivity, typically < 0.01% from the spline). Order, spacing and ranges are validated before writing, since RawAccel itself doesn't check them. |
 | Driver status | Read-only `GET_VERSION` ioctl on `\\.\rawaccel`. |
 | Rate limit | Enforced by the RawAccel driver itself (`WRITE_DELAY = 1000` ms per write). |
 | DPI | **Detection only** for now: shows which connected mice an OpenMouse driver supports. Writing is disabled until a hidapi-backed WebHID adapter is built and hardware-tested. |

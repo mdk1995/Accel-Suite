@@ -88,7 +88,27 @@ pub struct Curve {
     /// Input rotation in degrees.
     #[serde(default)]
     pub rotation: f64,
+    // Point-based curve (mode "lut"). The editor's control points and spline
+    // type are kept so a profile stays editable; `lut_data` is what RawAccel
+    // gets: flat [x0, y0, x1, y1, ...] with y = sensitivity multiplier.
+    #[serde(default)]
+    pub lut_points: Vec<[f64; 2]>,
+    #[serde(default = "default_interp")]
+    pub lut_interp: String,
+    #[serde(default)]
+    pub lut_data: Vec<f64>,
 }
+
+fn default_interp() -> String {
+    "monotone".into()
+}
+
+/// RawAccel's LUT_RAW_DATA_CAPACITY (floats) → 257 points.
+const LUT_MAX_FLOATS: usize = 514;
+/// Sensitivity multipliers allowed in a LUT.
+const LUT_Y_RANGE: std::ops::RangeInclusive<f64> = 0.01..=100.0;
+const K_DATA: &str = "data";
+const SUPPORTED_MODES: [&str; 5] = ["classic", "natural", "power", "noaccel", "lut"];
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -223,18 +243,48 @@ fn read_curve(cfg: &Value) -> Result<Curve, String> {
         _ => None,
     }
     .ok_or_else(|| missing(K_MODE))?;
-    if !["classic", "natural", "power", "noaccel"].contains(&mode.as_str()) {
+    if !SUPPORTED_MODES.contains(&mode.as_str()) {
         return Err(format!(
             "Your active RawAccel curve uses the '{mode}' mode, which Accel Suite can't edit yet. \
              Directional settings can still be changed in RawAccel itself."
         ));
     }
-    let gain = args.get(K_GAIN).and_then(Value::as_bool).ok_or_else(|| missing(K_GAIN))?;
+    let mut gain = args.get(K_GAIN).and_then(Value::as_bool).ok_or_else(|| missing(K_GAIN))?;
     let cap = args.get(K_CAP).ok_or_else(|| missing(K_CAP))?;
+
+    // Lookup table: always presented as sensitivity. A velocity table
+    // (gain on: y = output speed) is converted with sensitivity = y / x.
+    let (mut lut_points, mut lut_data) = (Vec::new(), Vec::new());
+    if mode == "lut" {
+        let raw: Vec<f64> = args
+            .get(K_DATA)
+            .and_then(Value::as_array)
+            .ok_or_else(|| missing(K_DATA))?
+            .iter()
+            .map(|v| v.as_f64().ok_or("LUT data contains a non-number."))
+            .collect::<Result<_, _>>()?;
+        for pair in raw.chunks_exact(2) {
+            let (x, y) = (pair[0], pair[1]);
+            let sens = if gain {
+                if x <= 0.0 {
+                    continue; // velocity at speed 0 carries no sensitivity
+                }
+                y / x
+            } else {
+                y
+            };
+            lut_points.push([x, sens]);
+            lut_data.extend([x, sens]);
+        }
+        gain = false;
+    }
 
     Ok(Curve {
         mode,
         gain,
+        lut_points,
+        lut_interp: "linear".into(), // the table's own points reproduce it exactly
+        lut_data,
         sensitivity: num(profile, K_OUTPUT_DPI)? / 1000.0,
         acceleration: num(args, K_ACCEL)?,
         exponent_classic: num(args, K_EXP_CLASSIC)?,
@@ -251,9 +301,51 @@ fn read_curve(cfg: &Value) -> Result<Curve, String> {
     })
 }
 
+/// RawAccel only checks the LUT's size; it doesn't check ordering or values,
+/// and a repeated x even divides by zero in the driver. So we check it all.
+fn validate_lut(data: &[f64]) -> Result<(), String> {
+    if data.len() % 2 != 0 {
+        return Err("Curve data must come in (speed, sensitivity) pairs.".into());
+    }
+    if data.len() < 4 {
+        return Err("A point-based curve needs at least 2 points.".into());
+    }
+    if data.len() > LUT_MAX_FLOATS {
+        return Err(format!("A point-based curve can have at most {} points.", LUT_MAX_FLOATS / 2));
+    }
+    let mut prev_x: Option<f32> = None;
+    for (i, pair) in data.chunks_exact(2).enumerate() {
+        let (x, y) = (pair[0], pair[1]);
+        if !x.is_finite() || !y.is_finite() {
+            return Err(format!("Curve point {} is not a valid number.", i + 1));
+        }
+        if x < 0.0 {
+            return Err(format!("Curve point {}: speed can't be negative.", i + 1));
+        }
+        if !LUT_Y_RANGE.contains(&y) {
+            return Err(format!(
+                "Curve point {}: sensitivity must be between {} and {}.",
+                i + 1,
+                LUT_Y_RANGE.start(),
+                LUT_Y_RANGE.end()
+            ));
+        }
+        // The driver stores 32-bit floats: speeds must still increase there.
+        let xf = x as f32;
+        if prev_x.is_some_and(|p| xf <= p) {
+            return Err(format!("Curve point {}: speeds must strictly increase.", i + 1));
+        }
+        prev_x = Some(xf);
+    }
+    Ok(())
+}
+
 fn validate(c: &Curve) -> Result<(), String> {
-    if !["classic", "natural", "power", "noaccel"].contains(&c.mode.as_str()) {
+    if !SUPPORTED_MODES.contains(&c.mode.as_str()) {
         return Err(format!("Unsupported mode '{}'.", c.mode));
+    }
+    if c.mode == "lut" {
+        validate_lut(&c.lut_data)?;
     }
     // Rotation may be negative; it is checked separately below.
     let finite = [c.sensitivity, c.acceleration, c.exponent_classic, c.decay_rate, c.limit,
@@ -306,7 +398,14 @@ fn patch_template(cfg: &mut Value, c: &Curve) -> Result<(), String> {
         None => return Err(missing(K_MODE)),
     };
     set_existing(args, K_MODE, mode_val)?;
-    set_existing(args, K_GAIN, json!(c.gain))?;
+    if c.mode == "lut" {
+        // Our table holds sensitivity values, so "Gain / Velocity" must be off
+        // (on would make RawAccel read y as output speed).
+        set_existing(args, K_GAIN, json!(false))?;
+        set_existing(args, K_DATA, json!(c.lut_data))?;
+    } else {
+        set_existing(args, K_GAIN, json!(c.gain))?;
+    }
     set_existing(args, K_ACCEL, json!(c.acceleration))?;
     set_existing(args, K_EXP_CLASSIC, json!(c.exponent_classic))?;
     set_existing(args, K_DECAY, json!(c.decay_rate))?;
@@ -410,7 +509,79 @@ mod tests {
         Curve { mode: "classic".into(), gain: true, sensitivity: 0.8, acceleration: 0.02,
                 exponent_classic: 2.0, decay_rate: 0.1, limit: 1.5, scale: 1.0,
                 exponent_power: 0.05, input_offset: 1.0, cap: 2.0,
-                yx_ratio: 1.1, lr_ratio: 0.95, ud_ratio: 1.0, rotation: -3.0 }
+                yx_ratio: 1.1, lr_ratio: 0.95, ud_ratio: 1.0, rotation: -3.0,
+                lut_points: vec![], lut_interp: "monotone".into(), lut_data: vec![] }
+    }
+
+    fn lut_curve(data: Vec<f64>) -> Curve {
+        Curve { mode: "lut".into(), gain: true, lut_data: data, ..curve() }
+    }
+
+    fn template_with_data() -> Value {
+        let mut t = template();
+        t["profiles"][0][K_ARGS_X]["data"] = json!([]);
+        t
+    }
+
+    #[test]
+    fn lut_patch_writes_sensitivity_table_with_gain_off() {
+        let mut t = template_with_data();
+        patch_template(&mut t, &lut_curve(vec![0.0, 1.0, 20.0, 1.3, 60.0, 1.6])).unwrap();
+        let args = &t["profiles"][0][K_ARGS_X];
+        assert_eq!(args["mode"], json!("lut"));
+        assert_eq!(args[K_GAIN], json!(false), "data is sensitivity, so velocity mode must be off");
+        assert_eq!(args["data"], json!([0.0, 1.0, 20.0, 1.3, 60.0, 1.6]));
+    }
+
+    #[test]
+    fn lut_round_trips_through_read() {
+        let mut t = template_with_data();
+        patch_template(&mut t, &lut_curve(vec![0.0, 1.0, 20.0, 1.3, 60.0, 1.6])).unwrap();
+        let back = read_curve(&t).unwrap();
+        assert_eq!(back.mode, "lut");
+        assert!(!back.gain);
+        assert_eq!(back.lut_data, vec![0.0, 1.0, 20.0, 1.3, 60.0, 1.6]);
+        assert_eq!(back.lut_points, vec![[0.0, 1.0], [20.0, 1.3], [60.0, 1.6]]);
+    }
+
+    #[test]
+    fn reading_a_velocity_lut_converts_to_sensitivity() {
+        let mut t = template_with_data();
+        t["profiles"][0][K_ARGS_X]["mode"] = json!("lut");
+        t["profiles"][0][K_ARGS_X][K_GAIN] = json!(true);
+        // Output speed y at input speed x → sensitivity y/x. The x = 0 point carries none.
+        t["profiles"][0][K_ARGS_X]["data"] = json!([0.0, 0.0, 10.0, 10.0, 40.0, 60.0]);
+        let back = read_curve(&t).unwrap();
+        assert_eq!(back.lut_points, vec![[10.0, 1.0], [40.0, 1.5]]);
+        assert!(!back.gain);
+    }
+
+    #[test]
+    fn lut_validation_catches_what_rawaccel_does_not() {
+        let ok = |d: Vec<f64>| validate(&lut_curve(d));
+        assert!(ok(vec![0.0, 1.0, 10.0, 1.2]).is_ok());
+        assert!(ok(vec![0.0, 1.0]).unwrap_err().contains("at least 2"));
+        assert!(ok(vec![0.0, 1.0, 10.0]).unwrap_err().contains("pairs"));
+        assert!(ok(vec![10.0, 1.0, 5.0, 1.2]).unwrap_err().contains("strictly increase"));
+        assert!(ok(vec![10.0, 1.0, 10.0, 1.2]).unwrap_err().contains("strictly increase"));
+        // Distinct as f64 but identical as the driver's f32: would divide by zero.
+        assert!(ok(vec![10.0, 1.0, 10.000_000_1, 1.2]).unwrap_err().contains("strictly increase"));
+        assert!(ok(vec![0.0, 1.0, 10.0, 500.0]).unwrap_err().contains("sensitivity"));
+        assert!(ok(vec![-1.0, 1.0, 10.0, 1.2]).unwrap_err().contains("negative"));
+        assert!(ok(vec![0.0, 1.0, 10.0, f64::NAN]).unwrap_err().contains("valid number"));
+        let too_many: Vec<f64> = (0..258).flat_map(|i| [i as f64, 1.0]).collect();
+        assert!(ok(too_many).unwrap_err().contains("at most 257"));
+        let max: Vec<f64> = (0..257).flat_map(|i| [i as f64, 1.0]).collect();
+        assert!(ok(max).is_ok());
+    }
+
+    #[test]
+    fn switching_away_from_lut_keeps_gain_setting() {
+        let mut t = template_with_data();
+        let mut c = curve();
+        c.gain = true;
+        patch_template(&mut t, &c).unwrap();
+        assert_eq!(t["profiles"][0][K_ARGS_X][K_GAIN], json!(true));
     }
 
     #[test]
@@ -453,8 +624,8 @@ mod tests {
         let mut t = template();
         t["profiles"][0][K_ARGS_X]["mode"] = json!(2); // natural
         assert_eq!(read_curve(&t).unwrap().mode, "natural");
-        t["profiles"][0][K_ARGS_X]["mode"] = json!("lut");
-        assert!(read_curve(&t).unwrap_err().contains("'lut'"));
+        t["profiles"][0][K_ARGS_X]["mode"] = json!("jump");
+        assert!(read_curve(&t).unwrap_err().contains("'jump'"));
     }
 
     /// Real end-to-end Apply against an installed RawAccel: reads the active

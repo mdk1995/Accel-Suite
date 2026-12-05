@@ -2,7 +2,9 @@
 // orientation only: RawAccel's driver computes the real curve (gain mode
 // integrates the curve, legacy mode uses it directly).
 
-export type Mode = "noaccel" | "classic" | "natural" | "power";
+import { DEFAULT_POINTS, Interp, Pt, buildSpline, toLut } from "./spline";
+
+export type Mode = "noaccel" | "classic" | "natural" | "power" | "lut";
 
 export interface Curve {
   mode: Mode;
@@ -21,6 +23,16 @@ export interface Curve {
   lrRatio: number; // left vs right
   udRatio: number; // up vs down
   rotation: number; // degrees
+  // Point-based curve (mode "lut"): editor control points + spline type, and
+  // the sampled table RawAccel receives ([x0, y0, x1, y1, ...], y = sensitivity).
+  lutPoints: Pt[];
+  lutInterp: Interp;
+  lutData: number[];
+}
+
+/** Fills `lutData` from the control points. Call before applying or saving. */
+export function withLutData(c: Curve): Curve {
+  return c.mode === "lut" ? { ...c, lutData: toLut(c.lutPoints, c.lutInterp).data } : c;
 }
 
 // Defaults mirror RawAccel 1.7's accel_args defaults.
@@ -40,6 +52,9 @@ export const DEFAULT_CURVE: Curve = {
   lrRatio: 1,
   udRatio: 1,
   rotation: 0,
+  lutPoints: DEFAULT_POINTS,
+  lutInterp: "monotone",
+  lutData: [],
 };
 
 export const PRESETS: { name: string; curve: Partial<Curve> }[] = [
@@ -83,6 +98,9 @@ export function multiplier(c: Curve, v: number): number {
   switch (c.mode) {
     case "noaccel":
       return 1;
+    case "lut":
+      // Exact: the editor's spline is what RawAccel's table follows.
+      return buildSpline(c.lutPoints, c.lutInterp)(v);
     case "classic":
       m = 1 + Math.pow(c.acceleration * x, c.exponentClassic - 1);
       break;
