@@ -4,6 +4,23 @@ Accessible GUI for mouse acceleration curves (via the official, signed
 [RawAccel](https://github.com/RawAccelOfficial/rawaccel) driver) and
 mouse DPI (via [`@openmouse/protocol`](https://github.com/OpenMouse-Project/mouse-protocol)).
 
+## A quick note from the Author
+
+100% Vibecoded for transparency sake.
+I'm just writing this to clarify my thoughts and reasoning behind Accel Suite.
+The first of which is that I've seen other mouse acceleration programs that offer similar functionality but are either paid for or lock features behind paywalls.
+The second reason is how RawAccel functions within it's LUT, I and other people probably do understand it with some difficulty but typing in coordinates to get a desired result is a little frustrating sometimes.
+There are a couple other reasons, I'll try to keep it brief but the gist of it is that I wanted to unify dpi, acceleration and sensitivity into an easy to use free and open source program.
+
+## An explanation of the DDA feature
+
+DDA "Dynamic Dirrection Aim" is a hacked together attempt to emulate what Corsair is doing with PureVector.
+I figured PureVector or at least the idea behind it is wonderful and something I've been interested in exploring in the past and feels like an extended expansion on the rotational sensor correction that is present in a lot of mice.
+Using a very simple 3d aiming test you can find overshoot and undershoot among other variables like, time to target, precision, accuracy etc. It will then apply changes with sufficient data (160 flicks) to the left, right, up, down and even rotational data independently.
+The next runs use that new value and basically aggregate and average out selected runs, to then provide directional sensitivity changes based on an internal algorithm.
+To be honest I'm not entirely sure the feature will change anyone's aim drastically, after testing it for a few hours I only had recommended changes of less than a percent in any dirrection.
+However it is to be noted that the less accurate and the worse the overall performance the higher the changes, so taking that into consideration there is the potential that this will help or affect new players much more than experienced players.
+
 ![Accel Suite's Curve tab: a custom spline curve with live mouse speed shown under it](docs/screenshot.png)
 
 ## How it works
