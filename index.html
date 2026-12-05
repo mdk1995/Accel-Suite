@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accel Suite</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header>
+      <h1>Accel Suite</h1>
+      <p id="driver-status" class="status" aria-live="polite">Checking RawAccel driver…</p>
+    </header>
+
+    <nav aria-label="Sections">
+     <div role="tablist" aria-label="Sections">
+      <button role="tab" id="tab-curve" aria-controls="panel-curve" aria-selected="true">Curve</button>
+      <button role="tab" id="tab-profiles" aria-controls="panel-profiles" aria-selected="false" tabindex="-1">Profiles</button>
+      <button role="tab" id="tab-dpi" aria-controls="panel-dpi" aria-selected="false" tabindex="-1">DPI</button>
+      <button role="tab" id="tab-calibrate" aria-controls="panel-calibrate" aria-selected="false" tabindex="-1">Calibration</button>
+      <button role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
+     </div>
+    </nav>
+
+    <main id="main">
+      <!-- CURVE -->
+      <section role="tabpanel" id="panel-curve" aria-labelledby="tab-curve">
+        <h2 class="sr-only">Acceleration curve</h2>
+        <div class="curve-layout">
+          <form id="curve-form" class="controls" aria-describedby="curve-help">
+            <p id="curve-help" class="hint">Pick a preset or adjust values. Nothing changes until you press Apply.</p>
+
+            <fieldset>
+              <legend>Preset</legend>
+              <div class="presets" id="presets"></div>
+            </fieldset>
+
+            <label for="mode">Curve type</label>
+            <select id="mode" name="mode">
+              <option value="noaccel">Off (no acceleration)</option>
+              <option value="classic">Classic</option>
+              <option value="natural">Natural</option>
+              <option value="power">Power</option>
+            </select>
+
+            <div id="fields"></div>
+
+            <label class="check"><input type="checkbox" id="gain" name="gain" checked /> Gain mode (smoother, recommended)</label>
+
+            <details>
+              <summary>Advanced</summary>
+              <div id="advanced-fields"></div>
+            </details>
+
+            <div class="actions">
+              <button type="submit" id="apply" class="primary">Apply</button>
+              <button type="button" id="reset">Reset to default</button>
+            </div>
+            <p id="apply-status" class="status" role="status" aria-live="polite"></p>
+          </form>
+
+          <figure class="graph">
+            <canvas id="graph" width="560" height="380" role="img" aria-label="Sensitivity curve graph" aria-describedby="graph-summary"></canvas>
+            <figcaption>
+              Sensitivity multiplier vs. mouse speed (counts/ms). Approximate preview — RawAccel computes the exact curve.
+              <p id="graph-summary" class="hint"></p>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- PROFILES -->
+      <section role="tabpanel" id="panel-profiles" aria-labelledby="tab-profiles" hidden>
+        <h2 class="sr-only">Profiles</h2>
+        <form id="profile-form" class="row">
+          <label for="profile-name">Save current curve as</label>
+          <input id="profile-name" maxlength="64" required placeholder="e.g. Valorant" />
+          <label for="profile-dpi">DPI (optional)</label>
+          <input id="profile-dpi" type="number" min="50" max="64000" step="50" placeholder="800" />
+          <button type="submit">Save profile</button>
+        </form>
+        <ul id="profile-list" class="list" aria-label="Saved profiles"></ul>
+        <p class="hint">Automatic switching per game is planned; profiles already store the game list.</p>
+      </section>
+
+      <!-- DPI -->
+      <section role="tabpanel" id="panel-dpi" aria-labelledby="tab-dpi" hidden>
+        <h2 class="sr-only">Mouse DPI</h2>
+        <p class="hint">
+          Detects mice supported by the OpenMouse protocol library. Changing DPI from here is not enabled yet —
+          it is being built and tested before it ever writes to your mouse.
+        </p>
+        <p id="bridge-status" class="status" aria-live="polite"></p>
+        <button id="scan">Scan for mice</button>
+        <ul id="device-list" class="list" aria-label="Detected devices"></ul>
+      </section>
+
+      <!-- CALIBRATION (input test for now) -->
+      <section role="tabpanel" id="panel-calibrate" aria-labelledby="tab-calibrate" hidden>
+        <h2>Directional aim test</h2>
+        <p class="hint">
+          A short 3D flick test. A target appears; flick to it and shoot once within 1.5 seconds. Your view
+          recentres after every shot. Between targets there is a short pause where mouse movement is ignored — lift
+          and re-centre your mouse whenever you need.
+        </p>
+        <p class="hint">
+          <strong>How to play:</strong> flick as fast as you can while staying focused on the target — like a real
+          fight, not a precision exercise. Misses are fine. The goal is to capture how you actually aim in game, so
+          play the same way every run.
+        </p>
+
+        <form id="calib-form" class="calib-grid">
+          <label for="c-preset">Match my game</label>
+          <select id="c-preset"></select>
+
+          <label for="c-sens">In-game sensitivity</label>
+          <input id="c-sens" type="number" min="0.001" step="0.001" required />
+
+          <label for="c-dpi">Mouse DPI</label>
+          <input id="c-dpi" type="number" min="50" max="64000" step="50" required />
+
+          <span class="label">Resulting turn distance</span>
+          <output id="c-cm" for="c-preset c-sens c-dpi"></output>
+
+          <label for="c-fov">Field of view</label>
+          <div class="pair">
+            <input type="range" id="c-fov-range" min="60" max="120" step="1" aria-label="Field of view slider" aria-describedby="c-fov-help" />
+            <input type="number" id="c-fov" min="60" max="120" step="1" aria-describedby="c-fov-help" />
+          </div>
+
+          <label for="c-fov-type">FOV measured as</label>
+          <select id="c-fov-type" aria-describedby="c-fov-help">
+            <option value="source43">Source / CS2 / Apex (horizontal at 4:3)</option>
+            <option value="horizontal">Horizontal (at your screen)</option>
+            <option value="vertical">Vertical</option>
+          </select>
+          <p id="c-fov-help" class="hint span">Presets fill in a typical value. Set it to match your game.</p>
+
+          <label for="c-fps">FPS cap</label>
+          <div class="pair">
+            <input type="number" id="c-fps" min="30" max="10000" step="1" aria-describedby="c-fps-help" />
+            <label class="check"><input type="checkbox" id="c-fps-unlimited" /> Unlimited</label>
+          </div>
+          <p id="c-fps-help" class="hint span">
+            Higher than your monitor's refresh rate still lowers input delay. 1000 is a good default.
+          </p>
+
+          <label for="c-length">Test length</label>
+          <select id="c-length">
+            <option value="quick">Quick (~2 min, 56 flicks)</option>
+            <option value="standard">Standard (~4 min, 88 flicks)</option>
+            <option value="thorough">Thorough (~7 min, 168 flicks)</option>
+          </select>
+
+          <label for="c-size">Target size</label>
+          <select id="c-size">
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select>
+
+          <label for="c-color">Target colour</label>
+          <select id="c-color"></select>
+
+          <p id="calib-ra" class="status span" aria-live="polite"></p>
+          <div class="actions span">
+            <button type="submit" class="primary">Start test</button>
+          </div>
+          <p id="calib-error" class="status span" role="alert"></p>
+        </form>
+
+        <div id="calib-results" hidden>
+          <h3>Last run</h3>
+          <p id="calib-saved" class="hint"></p>
+          <table class="results">
+            <caption class="hint">
+              Per direction, warm-up excluded. Error = distance from the target centre at your shot (or at the
+              timeout). Over/under = along the flick direction: positive went past the target, negative fell short.
+              Flick reach = how far your first fast movement got before any correction (100% = exactly on target),
+              with its 95% range. Ranges that overlap mean the difference isn't reliable yet.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Direction</th><th scope="col">Hits / trials</th><th scope="col">Timeouts</th>
+                <th scope="col">Median time</th><th scope="col">Median error</th><th scope="col">Over / under</th>
+                <th scope="col">Flick reach (95% range)</th><th scope="col">Flick angle</th>
+              </tr>
+            </thead>
+            <tbody id="calib-table"></tbody>
+          </table>
+        </div>
+
+        <section id="calib-analysis" class="analysis" aria-labelledby="an-title">
+          <h3 id="an-title">Directional analysis</h3>
+          <p class="hint">
+            Combines your saved runs that used the same RawAccel settings, and suggests a correction only where the
+            difference is bigger than the measurement noise.
+          </p>
+          <div class="row">
+            <label for="an-group">Runs</label>
+            <select id="an-group"></select>
+            <button type="button" id="an-refresh">Refresh</button>
+          </div>
+          <p id="an-verdict" class="status" role="status" aria-live="polite"></p>
+
+          <div id="an-details" hidden>
+            <table class="results">
+              <caption class="hint">
+                Multiplier per half-axis (×1.000 = no change) with its 99% range. Only "significant" rows are applied,
+                at 60% strength, limited to ×0.80–×1.25.
+              </caption>
+              <thead><tr><th scope="col">Direction</th><th scope="col">Measured</th><th scope="col">99% range</th><th scope="col">Would apply</th><th scope="col">Verdict</th></tr></thead>
+              <tbody id="an-k"></tbody>
+            </table>
+
+            <table class="results">
+              <caption class="hint">First-flick reach per direction, measured and predicted after the change.</caption>
+              <thead><tr><th scope="col">Direction</th><th scope="col">Now</th><th scope="col">Predicted</th></tr></thead>
+              <tbody id="an-reach"></tbody>
+            </table>
+
+            <div id="an-apply" hidden>
+              <h4>Apply the suggestion</h4>
+              <p id="an-new" class="hint"></p>
+              <ul id="an-notes" class="hint"></ul>
+              <label class="check" id="an-assume-wrap" hidden>
+                <input type="checkbox" id="an-assume" />
+                These runs don't record your RawAccel settings. I haven't changed RawAccel since — use the current settings.
+              </label>
+              <div class="row">
+                <label for="an-name">Profile name</label>
+                <input id="an-name" maxlength="64" value="Directional" />
+                <button type="button" id="an-save">Save as profile</button>
+                <button type="button" id="an-save-apply" class="primary">Save and apply</button>
+              </div>
+              <p id="an-apply-status" class="status" role="status" aria-live="polite"></p>
+            </div>
+
+            <div id="an-verify" hidden>
+              <h4>Check it worked</h4>
+              <p class="hint">Run a short test with the new settings. The comparison below appears once it's done.</p>
+              <button type="button" id="an-verify-btn">Start a Quick verify test</button>
+            </div>
+          </div>
+
+          <div id="an-compare" hidden>
+            <h4>Before / after</h4>
+            <table class="results">
+              <caption id="an-compare-caption" class="hint"></caption>
+              <thead><tr><th scope="col">Measure</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+              <tbody id="an-compare-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <details>
+          <summary>Mouse input check</summary>
+          <p class="hint">
+            Checks that raw mouse movement arrives at full polling rate. Click the box, move the mouse quickly in
+            circles for about 5 seconds, then press Esc.
+          </p>
+          <div id="spike-area" class="spike-area" tabindex="0" role="button"
+               aria-describedby="spike-help">Click here to start</div>
+          <p id="spike-help" class="hint">
+            The cursor is hidden while the check runs. Esc ends it. To measure a direction instead (for example to
+            check RawAccel's rotation), make one straight movement — such as along a ruler or your desk edge — then
+            press Esc and read "Movement direction".
+          </p>
+          <pre id="spike-result" class="spike-result" role="status" aria-live="polite"></pre>
+        </details>
+      </section>
+
+      <!-- SETUP -->
+      <section role="tabpanel" id="panel-setup" aria-labelledby="tab-setup" hidden>
+        <h2 class="sr-only">Setup</h2>
+        <form id="setup-form" class="row">
+          <label for="ra-dir">RawAccel folder (contains writer.exe)</label>
+          <input id="ra-dir" required placeholder="C:\Tools\RawAccel" size="40" />
+          <button type="submit">Save</button>
+        </form>
+        <p id="setup-status" class="status" role="status" aria-live="polite"></p>
+        <p class="hint">
+          Install the official signed RawAccel driver first, then open the RawAccel GUI once so it creates
+          <code>settings.json</code>. Accel Suite edits a copy of that file and applies it with RawAccel's own
+          <code>writer.exe</code>. Each apply takes about one second — the driver enforces that delay.
+        </p>
+      </section>
+    </main>
+
+    <!-- Full-window aim test overlay -->
+    <div id="calib-overlay" class="calib-overlay" hidden role="dialog" aria-modal="true" aria-label="Aim test">
+      <div id="calib-stage" class="calib-stage"></div>
+      <div class="crosshair" aria-hidden="true"></div>
+      <p id="calib-progress" class="calib-hud" aria-live="polite"></p>
+      <p id="calib-fps" class="calib-hud calib-fps" aria-hidden="true"></p>
+      <div id="calib-pause" class="calib-pause">
+        <h2 id="calib-pause-title">Ready</h2>
+        <ul id="calib-rules" class="rules">
+          <li><strong>Flick as fast as you can</strong>, like reacting to an enemy in a real fight.</li>
+          <li><strong>Stay focused:</strong> aim at the target, but don't slow down to make it perfect. One shot, no fine-tuning.</li>
+          <li><strong>Misses are fine</strong> and expected. Random, rushed clicks are not.</li>
+          <li>Play the same way every run.</li>
+        </ul>
+        <p class="small">Your view recentres after every shot. Lift and re-centre your mouse during the short pause whenever you need. Esc pauses.</p>
+        <div class="actions">
+          <button id="calib-resume" class="primary">Start</button>
+          <button id="calib-quit">Quit test</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

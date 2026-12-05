@@ -1,0 +1,29 @@
+{
+  "name": "accel-suite",
+  "private": true,
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "tauri": "tauri",
+    "test": "vitest run",
+    "analyze": "tsx scripts/analyze-runs.ts"
+  },
+  "dependencies": {
+    "@openmouse/protocol": "^0.67.0",
+    "@tauri-apps/api": "^2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@types/three": "^0.187.0",
+    "@types/w3c-web-hid": "^1.0.7",
+    "axe-core": "^4.14.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vite": "^6",
+    "vitest": "^5.1.2"
+  }
+}

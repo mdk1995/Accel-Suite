@@ -1,0 +1,57 @@
+mod bridge;
+mod calibration;
+mod hid;
+mod profiles;
+mod rawaccel;
+
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Prevents two Apply operations from overlapping. The RawAccel driver already
+/// serialises writes and sleeps ~1 s per write; this just keeps the UI honest.
+#[derive(Default)]
+pub struct ApplyLock(AtomicBool);
+
+/// Releases the ApplyLock when dropped. Unlike a MutexGuard it is Send, so it
+/// can be held across `.await` in an async Tauri command.
+pub struct ApplyGuard<'a>(&'a AtomicBool);
+
+impl ApplyLock {
+    pub fn try_acquire(&self) -> Option<ApplyGuard<'_>> {
+        self.0
+            .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .ok()
+            .map(|_| ApplyGuard(&self.0))
+    }
+}
+
+impl Drop for ApplyGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        .manage(ApplyLock::default())
+        .invoke_handler(tauri::generate_handler![
+            rawaccel::rawaccel_status,
+            rawaccel::apply_curve,
+            rawaccel::read_rawaccel_curve,
+            profiles::get_config,
+            profiles::set_rawaccel_dir,
+            profiles::list_profiles,
+            profiles::save_profile,
+            profiles::delete_profile,
+            hid::hid_list,
+            hid::hid_send_feature,
+            hid::hid_get_feature,
+            hid::hid_write,
+            hid::hid_read,
+            bridge::bridge_status,
+            calibration::save_calibration_run,
+            calibration::list_calibration_runs,
+            calibration::load_calibration_run,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Accel Suite");
+}
