@@ -68,6 +68,48 @@ cd src-tauri; $env:RAWACCEL_DIR = "C:\path\to\RawAccel"; cargo test -- --ignored
 
 Analyse saved calibration runs from the command line: `npm run analyze`.
 
+## Anti-cheat and fair play
+
+Accel Suite is meant to sit alongside anti-cheat systems, not work around
+them. It only changes the same settings you could change by hand in RawAccel
+or your mouse's own software, and only when you ask it to.
+
+**How it stays out of the way**
+
+- **Official, unmodified drivers.** Curves go through the signed RawAccel
+  driver using RawAccel's own `writer.exe`. Accel Suite installs no driver of
+  its own and never patches one.
+- **Nothing touches the game.** No reading or writing of game memory, no
+  injection, no overlays, no screen capture. The DDA aim test runs inside
+  Accel Suite's own window, not in a game.
+- **No changes during play.** Settings change only when you press **Apply**
+  (or **Set DPI**). Nothing adjusts your sensitivity in the background or
+  reacts to what happens in a match. The live speed display only reads mouse
+  movement while the Curve tab is open and the toggle is on, and never
+  changes it.
+- **Ordinary results.** A DDA suggestion is saved and applied as a normal
+  RawAccel profile: fixed numbers you can read, compare and undo.
+
+**Limits on applying settings**
+
+- **One write at a time, at most about once a second.** The RawAccel driver
+  waits 1 second on every write (`WRITE_DELAY`), and the app refuses to start
+  a new apply while one is still running. Settings can't be switched rapidly
+  enough to act as live aim assistance.
+- **Checked before writing.** Curve points are validated (order, spacing,
+  ranges) and the RawAccel settings format is checked first. If anything
+  doesn't match, nothing is written.
+- **Bounded suggestions.** DDA suggestions are clamped: direction ratios to
+  0.5–2× and rotation to ±45°. The correction scale is capped at 5×; going
+  beyond it (up to 50×) needs an explicit unlock and is meant for testing.
+- **Planned features follow the same rules.** Per-game profile switching, when
+  it arrives, will only load saved profiles when a game starts, never adjust
+  them mid-game.
+
+Each game and anti-cheat sets its own rules. RawAccel is widely used and
+generally accepted, but check your game's policy if you're unsure, especially
+in tournaments.
+
 ## License
 
 AGPL-3.0-or-later (required by `@openmouse/protocol`). RawAccel is MIT and is
