@@ -1,6 +1,8 @@
 mod bridge;
 mod calibration;
 mod hid;
+mod mouse_monitor;
+mod personalization;
 mod profiles;
 mod rawaccel;
 
@@ -33,6 +35,20 @@ impl Drop for ApplyGuard<'_> {
 pub fn run() {
     tauri::Builder::default()
         .manage(ApplyLock::default())
+        .manage(mouse_monitor::MouseMonitor::default())
+        .setup(|_app| {
+            // Square window corners on Windows 11 (the whole app is square).
+            #[cfg(windows)]
+            {
+                use tauri::Manager;
+                if let Some(win) = _app.get_webview_window("main") {
+                    if let Ok(hwnd) = win.hwnd() {
+                        personalization::square_corners(hwnd.0 as _);
+                    }
+                }
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             rawaccel::rawaccel_status,
             rawaccel::apply_curve,
@@ -48,6 +64,10 @@ pub fn run() {
             hid::hid_write,
             hid::hid_read,
             bridge::bridge_status,
+            personalization::get_personalization,
+            personalization::open_color_settings,
+            mouse_monitor::start_mouse_monitor,
+            mouse_monitor::stop_mouse_monitor,
             calibration::save_calibration_run,
             calibration::list_calibration_runs,
             calibration::load_calibration_run,

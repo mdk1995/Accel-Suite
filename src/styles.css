@@ -1,178 +1,377 @@
+/* =========================================================================
+   Tokens. All colour and spacing literals live here (nowhere else).
+   Colours are OKLCH, written as light-dark(light, dark) so the app picks the
+   scheme with `color-scheme` (theme.ts): "light dark" follows Windows, or it
+   is forced to one. The active theme sets:
+     --hue       accent hue (from the Windows accent or a custom colour)
+     --accent-c  accent chroma, clamped to 0.12–0.2
+     --tint-k    how strongly neutrals take the hue (0 = grey, 1 = default)
+   Lightness is fixed here per scheme, so no theme can break contrast.
+   One accent, used as a signal: active tab, primary button, focus ring, the
+   chart's curve. Never as a large fill.
+   ========================================================================= */
 :root {
-  --bg: #f7f7f8;
-  --panel: #ffffff;
-  --fg: #1b1b1f;
-  --muted: #5c5f66;
-  --accent: #1f5fd6;
-  --accent-fg: #ffffff;
-  --border: #c9ccd3;
-  --focus: #ff9f1a;
-  --ok: #1d7a3e;
-  --warn: #a14a00;
+  /* Defaults match the Accel Suite brand theme (gold), so nothing flashes blue before it loads. */
+  --hue: 82.4;
+  --accent-c: 0.2;
+  --tint-k: 0.3;
+
+  /* Window transparency (set from the slider): frame and text-panel opacity.
+     The glass is tinted with the paper colour (white in light), never the accent. */
+  --frame-a: 1;
+  --panel-a: 1;
+
+  --paper: light-dark(oklch(97.5% calc(0.005 * var(--tint-k)) var(--hue)), oklch(17% calc(0.012 * var(--tint-k)) var(--hue)));
+  --surface: light-dark(oklch(99.2% calc(0.003 * var(--tint-k)) var(--hue)), oklch(21% calc(0.012 * var(--tint-k)) var(--hue)));
+  --well: light-dark(oklch(95.5% calc(0.008 * var(--tint-k)) var(--hue)), oklch(24.5% calc(0.014 * var(--tint-k)) var(--hue)));
+  --rule: light-dark(oklch(88% calc(0.01 * var(--tint-k)) var(--hue)), oklch(32% calc(0.014 * var(--tint-k)) var(--hue)));
+  --rule-strong: light-dark(oklch(70% calc(0.012 * var(--tint-k)) var(--hue)), oklch(52% calc(0.016 * var(--tint-k)) var(--hue)));
+  --ink: light-dark(oklch(23% calc(0.015 * var(--tint-k)) var(--hue)), oklch(94% calc(0.008 * var(--tint-k)) var(--hue)));
+  --ink-2: light-dark(oklch(42% calc(0.015 * var(--tint-k)) var(--hue)), oklch(76% calc(0.012 * var(--tint-k)) var(--hue)));
+  --accent: light-dark(oklch(50% var(--accent-c) var(--hue)), oklch(75% var(--accent-c) var(--hue)));
+  --accent-ink: light-dark(oklch(98.5% 0.01 var(--hue)), oklch(18% 0.02 var(--hue)));
+  --accent-soft: light-dark(oklch(92% 0.04 var(--hue)), oklch(32% 0.05 var(--hue)));
+  --ok: light-dark(oklch(48% 0.13 150), oklch(78% 0.14 150));
+  --warn: light-dark(oklch(52% 0.14 65), oklch(80% 0.13 75));
+  /* The same paper/surface with the transparency slider's alpha (glass). */
+  --paper-glass: light-dark(oklch(97.5% calc(0.005 * var(--tint-k)) var(--hue) / var(--frame-a)), oklch(17% calc(0.012 * var(--tint-k)) var(--hue) / var(--frame-a)));
+  --frame-glass: light-dark(oklch(99.2% calc(0.003 * var(--tint-k)) var(--hue) / var(--frame-a)), oklch(21% calc(0.012 * var(--tint-k)) var(--hue) / var(--frame-a)));
+  --panel-glass: light-dark(oklch(99.2% calc(0.003 * var(--tint-k)) var(--hue) / var(--panel-a)), oklch(21% calc(0.012 * var(--tint-k)) var(--hue) / var(--panel-a)));
+  --danger: oklch(52% 0.19 27);
+  --danger-hover: oklch(60% 0.21 27);
+
+  /* spacing scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 40px;
+  /* Square corners throughout (the window corners are squared in Rust). */
+  --r-outer: 0; --r-ctl: 0; --r-inner: 0;
+  --ctl-h: 36px;
+  --z-sticky: 200; --z-modal: 400;
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+
   color-scheme: light dark;
-  font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  font: 400 16px/1.55 var(--font);
+  font-synthesis: none;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141518;
-    --panel: #1d1f24;
-    --fg: #eceef2;
-    --muted: #a6abb5;
-    --accent: #6ea0ff;
-    --accent-fg: #0b0c0e;
-    --border: #3a3e47;
-    --ok: #5fd08a;
-    --warn: #ffb066;
-  }
+
+/* High contrast theme option: darker/lighter ink, stronger rules, accent
+   pushed further from the background. */
+:root[data-contrast="high"] {
+  --paper: light-dark(oklch(99% calc(0.003 * var(--tint-k)) var(--hue)), oklch(12% calc(0.01 * var(--tint-k)) var(--hue)));
+  --surface: light-dark(oklch(99.5% calc(0.002 * var(--tint-k)) var(--hue)), oklch(15% calc(0.01 * var(--tint-k)) var(--hue)));
+  --rule: light-dark(oklch(62% calc(0.012 * var(--tint-k)) var(--hue)), oklch(58% calc(0.014 * var(--tint-k)) var(--hue)));
+  --rule-strong: light-dark(oklch(45% calc(0.012 * var(--tint-k)) var(--hue)), oklch(75% calc(0.014 * var(--tint-k)) var(--hue)));
+  --ink: light-dark(oklch(12% calc(0.01 * var(--tint-k)) var(--hue)), oklch(98.5% calc(0.004 * var(--tint-k)) var(--hue)));
+  --ink-2: light-dark(oklch(26% calc(0.012 * var(--tint-k)) var(--hue)), oklch(88% calc(0.008 * var(--tint-k)) var(--hue)));
+  --accent: light-dark(oklch(40% var(--accent-c) var(--hue)), oklch(84% var(--accent-c) var(--hue)));
+  --accent-ink: light-dark(oklch(99% 0.005 var(--hue)), oklch(12% 0.02 var(--hue)));
+  --paper-glass: light-dark(oklch(99% calc(0.003 * var(--tint-k)) var(--hue) / var(--frame-a)), oklch(12% calc(0.01 * var(--tint-k)) var(--hue) / var(--frame-a)));
+  --frame-glass: light-dark(oklch(99.5% calc(0.002 * var(--tint-k)) var(--hue) / var(--frame-a)), oklch(15% calc(0.01 * var(--tint-k)) var(--hue) / var(--frame-a)));
+  --panel-glass: light-dark(oklch(99.5% calc(0.002 * var(--tint-k)) var(--hue) / var(--panel-a)), oklch(15% calc(0.01 * var(--tint-k)) var(--hue) / var(--panel-a)));
 }
+
 @media (forced-colors: active) {
-  :root { --accent: Highlight; --focus: Highlight; }
+  :root { --accent: Highlight; --accent-ink: HighlightText; }
 }
 
+/* =========================================================================
+   Base
+   ========================================================================= */
 * { box-sizing: border-box; }
-/* `hidden` must win over any display rule (e.g. label.check is display:flex). */
+/* `hidden` must win over any display rule (e.g. label.check is flex). */
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--bg); color: var(--fg); }
 
-.skip { position: absolute; left: -999px; }
-.skip:focus { left: 8px; top: 8px; background: var(--panel); padding: 8px; z-index: 10; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--paper);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  overflow: hidden; /* main scrolls; title bar and tabs stay put */
+  /* It's an app, not a document: text isn't selectable, except where you type. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+input:not([type="range"]):not([type="checkbox"]):not([type="color"]), textarea {
+  user-select: text;
+  -webkit-user-select: text;
+}
+/* Glass: the window is transparent; the page paints its background with the
+   slider's alpha (plus Windows' blur when available) and tints it with the
+   Windows accent, like Aero did. */
+html[data-glass="on"] { background: transparent; }
+html[data-glass="on"] body {
+  background: var(--paper-glass);
+}
 
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-header { display: flex; align-items: baseline; gap: 1rem; padding: 0.75rem 1.25rem; flex-wrap: wrap; }
-h1 { margin: 0; font-size: 1.4rem; }
-
-.status { margin: 0; color: var(--warn); }
-.status[data-ok="true"] { color: var(--ok); }
-.hint { color: var(--muted); margin: 0.25rem 0; }
-
-nav { padding: 0 1.25rem; border-bottom: 1px solid var(--border); }
-[role="tablist"] { display: flex; gap: 0.25rem; flex-wrap: wrap; }
-
-/* Visually hidden but read by screen readers. */
 .sr-only {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
-[role="tab"] {
-  background: none; border: none; border-bottom: 3px solid transparent;
-  padding: 0.6rem 1rem; font: inherit; color: var(--muted); cursor: pointer;
+.skip { position: absolute; left: -999px; z-index: var(--z-modal); }
+.skip:focus { left: var(--s2); top: var(--s2); background: var(--surface); padding: var(--s2) var(--s3); }
+
+h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+h2 { font-size: 1.25rem; margin: 0 0 var(--s3); }
+h3 { font-size: 1.1rem; margin: var(--s6) 0 var(--s3); }
+h3:first-child { margin-top: 0; }
+h4 { font-size: 1rem; margin: var(--s5) 0 var(--s2); }
+
+.hint { color: var(--ink-2); font-size: 0.875rem; margin: var(--s1) 0; max-width: 75ch; }
+.status { margin: 0; color: var(--warn); }
+.status[data-ok="true"] { color: var(--ok); }
+code { font-family: var(--mono); font-size: 0.9em; }
+
+/* =========================================================================
+   Title bar (no system frame). Caption buttons are plain square boxes the
+   full height of the bar, with bold rounded-stroke glyphs (bar, rounded
+   square, X). Close turns red on hover, like Windows.
+   ========================================================================= */
+.titlebar {
+  display: flex; align-items: center; gap: var(--s3);
+  height: 40px; padding-left: var(--s3);
+  background: var(--frame-glass);
 }
-[role="tab"][aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+.titlebar h1 { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.titlebar .status { font-size: 0.875rem; }
+.tb-icon { width: 18px; height: 18px; color: var(--accent); flex: none; }
+.tb-icon-cursor { fill: var(--surface); }
+html[data-focused="false"] .titlebar > :not(.tb-caption) { opacity: 0.6; }
 
-main { padding: 1.25rem; }
-section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; }
+.tb-caption { margin-left: auto; align-self: stretch; display: flex; }
+.tb-btn {
+  width: 46px; height: 40px; min-height: 0; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 0;
+  color: var(--ink);
+  background: transparent;
+  transition: background-color 120ms ease-out, color 120ms ease-out;
+}
+.tb-btn:hover:not(:disabled) { background: var(--well); }
+.tb-btn:active { background: var(--rule); }
+.tb-btn svg {
+  width: 14px; height: 14px;
+  fill: none; stroke: currentColor; stroke-width: 4;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+/* Two squares in 14 px: a slightly thinner stroke keeps them from merging. */
+.tb-btn .i-restore { stroke-width: 3; }
+.tb-close:hover:not(:disabled) { background: var(--danger); color: oklch(98.5% 0.005 var(--hue)); }
+.tb-close:active { background: var(--danger-hover); }
+#tb-max[data-state="maximize"] .i-restore, #tb-max[data-state="restore"] .i-max { display: none; }
+.tb-btn:focus-visible { outline-offset: -2px; }
+html[data-focused="false"] .tb-btn { color: var(--ink-2); }
 
-.curve-layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 1.5rem; }
-@media (max-width: 860px) { .curve-layout { grid-template-columns: 1fr; } }
+/* =========================================================================
+   Tabs and layout
+   ========================================================================= */
+nav { padding: 0 var(--s4); background: var(--frame-glass); border-bottom: 1px solid var(--rule); }
+[role="tablist"] { display: flex; gap: var(--s1); overflow-x: auto; } /* scroll, don't wrap */
+[role="tab"] {
+  background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0;
+  padding: var(--s2) var(--s4); min-height: 40px; color: var(--ink-2); cursor: pointer;
+  white-space: nowrap; transition: color 120ms ease-out;
+}
+[role="tab"]:hover { color: var(--ink); }
+[role="tab"][aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 
-.controls { display: flex; flex-direction: column; gap: 0.6rem; }
-fieldset { border: 1px solid var(--border); border-radius: 6px; }
-.presets { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+main { overflow-y: auto; padding: var(--s4); }
+/* The panel is the one card: solid, hairline, no shadow. */
+[role="tabpanel"] {
+  background: var(--panel-glass);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-outer);
+  padding: var(--s5);
+}
+
+/* Curve tab: settings | chart | profiles. The profiles column drops below
+   the chart on narrower windows, then everything stacks. */
+.curve-layout {
+  display: grid; gap: var(--s5);
+  grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(220px, 260px);
+}
+.curve-layout:has(#point-editor-wrap:not([hidden])) { grid-template-columns: minmax(220px, 270px) minmax(0, 1fr) minmax(220px, 250px); }
+@media (max-width: 1180px) {
+  .curve-layout, .curve-layout:has(#point-editor-wrap:not([hidden])) { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); }
+  .profiles { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .curve-layout, .curve-layout:has(#point-editor-wrap:not([hidden])) { grid-template-columns: 1fr; }
+}
+.profiles { min-width: 0; border-left: 1px solid var(--rule); padding-left: var(--s5); }
+@media (max-width: 1180px) { .profiles { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); padding-top: var(--s4); } }
+.profiles h3 { margin-top: 0; }
+.stack { display: flex; flex-direction: column; gap: var(--s2); margin-bottom: var(--s4); }
+.stack label { margin-top: var(--s1); }
+.stack button { align-self: flex-start; }
+.profile-list li { flex-wrap: wrap; }
+.profile-list li span { flex: 1 1 100%; overflow-wrap: anywhere; }
+.graph { margin: 0; min-width: 0; }
+
+/* =========================================================================
+   Forms and controls
+   ========================================================================= */
+.controls { display: flex; flex-direction: column; gap: var(--s3); }
+fieldset { border: 1px solid var(--rule); border-radius: var(--r-ctl); padding: var(--s3); margin: 0; }
+legend { padding: 0 var(--s1); font-weight: 600; }
+fieldset.choice { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); align-items: center; margin: var(--s4) 0; }
+.presets { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
 label { font-weight: 600; }
-label.check { font-weight: 400; display: flex; gap: 0.5rem; align-items: center; }
-.field { display: flex; flex-direction: column; gap: 0.15rem; }
-.pair { display: flex; gap: 0.5rem; align-items: center; }
+label.check { font-weight: 400; display: flex; gap: var(--s2); align-items: center; }
+.field { display: flex; flex-direction: column; gap: var(--s1); }
+.pair { display: flex; gap: var(--s2); align-items: center; }
 .pair input[type="range"] { flex: 1; accent-color: var(--accent); min-height: 28px; }
 .pair input[type="number"] { width: 6.5rem; }
+input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
 input, select, button {
-  font: inherit; color: var(--fg); background: var(--bg);
-  border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.6rem; min-height: 36px;
+  font: inherit; color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--r-ctl);
+  padding: 0 var(--s3);
+  min-height: var(--ctl-h);
 }
-button { cursor: pointer; }
-button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; }
-button:disabled { opacity: 0.6; cursor: progress; }
-.actions { display: flex; gap: 0.5rem; }
+input[type="number"], .num { font-variant-numeric: tabular-nums; }
+textarea {
+  display: block; width: 100%; max-width: 60ch; margin: var(--s1) 0 var(--s3);
+  font: 0.875rem/1.5 var(--mono); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--rule-strong); border-radius: var(--r-ctl); padding: var(--s2) var(--s3);
+}
+input[type="color"] { width: 48px; padding: var(--s1); cursor: pointer; }
+button { cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out; }
+button:hover:not(:disabled) { background: var(--well); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: color-mix(in oklch, var(--accent) 88%, var(--ink)); }
+button:disabled, input:disabled { opacity: 0.55; cursor: not-allowed; }
+.actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.row { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: center; margin-bottom: var(--s4); }
+.toolbar { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; margin-bottom: var(--s2); }
+.toolbar label { display: flex; gap: var(--s2); align-items: center; }
+.toolbar label.check { font-weight: 400; }
+.spacer { flex: 1; }
+.ch-zoom-in, .ch-zoom-out { min-width: var(--ctl-h); padding: 0; font-weight: 600; }
+.ch-view { font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
 
-.graph { margin: 0; }
-.graph canvas { width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
-figcaption { font-size: 0.9rem; color: var(--muted); }
-
-.row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 1rem; }
-.list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; }
-.list li { display: flex; gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-bottom: 1px solid var(--border); }
+.list { list-style: none; padding: 0; margin: 0; }
+.list li { display: flex; gap: var(--s2); align-items: center; padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
 .list li span { flex: 1; }
 
-h2 { margin-top: 0; font-size: 1.15rem; }
-.spike-area {
-  display: grid; place-items: center; height: 220px; margin: 0.75rem 0;
-  border: 2px dashed var(--border); border-radius: 8px; cursor: pointer; font-weight: 600;
-}
-.spike-area[data-active="true"] { border-style: solid; border-color: var(--accent); }
-.spike-result { white-space: pre-wrap; font: 0.95rem/1.5 ui-monospace, Consolas, monospace; margin: 0; }
+details { margin-top: var(--s6); }
+summary { cursor: pointer; font-weight: 600; }
 
-/* ---------- Point curve editor ---------- */
-.curve-layout:has(#point-editor-wrap:not([hidden])) { grid-template-columns: minmax(230px, 280px) 1fr; }
-.pe-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem 0.9rem; align-items: center; margin-bottom: 0.5rem; }
-.pe-toolbar label { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; }
-.pe-toolbar label.check { font-weight: 400; }
-.pe-spacer { flex: 1; }
-/* Drawn in real pixels (viewBox = element size), so text is a constant 13px. */
-.pe-chart { display: block; width: 100%; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); touch-action: none; user-select: none; cursor: grab; }
-.pe-chart.pe-panning { cursor: grabbing; }
-.pe-grid line { stroke: var(--border); stroke-width: 1; }
-.pe-grid line.pe-one { stroke: var(--muted); stroke-dasharray: 4 4; }
-.pe-grid text { fill: var(--muted); font: 13px system-ui, sans-serif; }
-.pe-toolbar .pe-view { font-size: 0.85rem; }
-.pe-readout { pointer-events: none; }
-.pe-readout text { white-space: pre; }
-.pe-readout-bg { fill: var(--panel); stroke: var(--border); }
-.pe-readout text { fill: var(--fg); font: 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-.pe-readout .pe-readout-title { font-weight: 700; fill: var(--accent); }
-.pe-zoom-in, .pe-zoom-out { min-width: 36px; font-weight: 700; }
-.pe-curve { fill: none; stroke: var(--accent); stroke-width: 3; }
-.pe-lut circle { fill: var(--muted); }
-.pe-grid line.pe-marker { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 6 4; }
-.pe-grid text.pe-marker-label { fill: var(--warn); font-weight: 600; }
-.speed-box {
-  display: grid; place-items: center; height: 160px; margin: 0.5rem 0; padding: 0.5rem; text-align: center;
-  border: 2px dashed var(--border); border-radius: 8px; cursor: pointer; font-weight: 600;
+/* =========================================================================
+   Tables: horizontal rules only, no outer frame, headers that don't wrap.
+   ========================================================================= */
+table.results { border-collapse: collapse; min-width: 340px; font-variant-numeric: tabular-nums; }
+table.results th, table.results td { text-align: left; padding: var(--s2) var(--s4) var(--s2) 0; border-bottom: 1px solid var(--rule); }
+table.results thead th { font-weight: 600; color: var(--ink-2); font-size: 0.875rem; white-space: nowrap; }
+table.results tbody th { font-weight: 600; }
+table.results caption { text-align: left; caption-side: bottom; padding-top: var(--s2); }
+.analysis table.results { margin: var(--s3) 0; }
+.tu-runs td, .tu-runs th { font-size: 0.9375rem; }
+
+/* Change cells say "better"/"worse" in words; colour only reinforces it. */
+td[data-verdict="better"] { color: var(--ok); font-weight: 600; }
+td[data-verdict="worse"] { color: var(--warn); font-weight: 600; }
+
+.analysis { margin-top: var(--s6); padding-top: var(--s5); border-top: 1px solid var(--rule); }
+
+/* =========================================================================
+   Charts (shared by the curve preview and the point editor)
+   ========================================================================= */
+/* Drawn in screen pixels (viewBox = element size), so text stays 13 px. */
+.chart {
+  display: block; width: 100%;
+  background: var(--paper);
+  border: 1px solid var(--rule); border-radius: var(--r-ctl);
+  touch-action: none; user-select: none; cursor: grab;
 }
-.speed-box[data-active="true"] { border-style: solid; border-color: var(--accent); }
+.chart.panning { cursor: grabbing; }
+.ch-grid line { stroke: var(--rule); stroke-width: 1; }
+.ch-grid line.ch-ref { stroke: var(--rule-strong); }
+.ch-grid text { fill: var(--ink-2); font: 13px var(--font); font-variant-numeric: tabular-nums; }
+.ch-grid line.ch-marker { stroke: var(--warn); stroke-width: 1.5; }
+.ch-grid text.ch-marker-label { fill: var(--warn); font-weight: 600; }
+.ch-curve { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.ch-overlay { pointer-events: none; }
+/* Live mouse speed: accent fill under the curve up to the current speed. */
+.ch-live { pointer-events: none; }
+.ch-live-fill { fill: color-mix(in oklch, var(--accent) 22%, transparent); }
+.ch-live-line { stroke: var(--accent); stroke-width: 1.5; }
+.ch-live-text { fill: var(--accent); font: 600 13px var(--font); font-variant-numeric: tabular-nums; pointer-events: none; }
+.ch-readout-bg { fill: var(--surface); stroke: var(--rule); }
+.ch-readout { fill: var(--ink); font: 13px var(--font); font-variant-numeric: tabular-nums; white-space: pre; }
+.ch-readout .ch-readout-strong { font-weight: 600; }
+
+.pe-lut circle { fill: var(--ink-2); }
 .pe-pt { cursor: grab; outline: none; }
 .pe-pt:active { cursor: grabbing; }
 .pe-hit { fill: transparent; }
-.pe-dot { fill: var(--panel); stroke: var(--accent); stroke-width: 2.5; }
+.pe-dot { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
 .pe-pt.pe-sel .pe-dot { fill: var(--accent); }
-.pe-pt:focus-visible .pe-dot { stroke: var(--focus); stroke-width: 4; }
+.pe-pt:focus-visible .pe-dot { stroke: var(--ink); stroke-width: 3; }
 .pe-table input[type="number"] { width: 7rem; }
 .pe-table tr.pe-row-sel th { color: var(--accent); }
-.pe-add { margin-top: 0.25rem; }
+.pe-add { margin-top: var(--s2); }
+.speed-box, .spike-area {
+  display: grid; place-items: center; padding: var(--s3); text-align: center;
+  background: var(--well); border: 1px solid var(--rule); border-radius: var(--r-ctl);
+  cursor: pointer; font-weight: 600;
+}
+.speed-box { height: 160px; margin: var(--s2) 0; }
+.spike-area { height: 200px; margin: var(--s3) 0; }
+.speed-box[data-active="true"], .spike-area[data-active="true"] { border-color: var(--accent); }
+.spike-result { white-space: pre-wrap; font: 0.9375rem/1.55 var(--mono); margin: 0; }
 @media (forced-colors: active) {
-  .pe-curve { stroke: CanvasText; }
+  .ch-curve { stroke: CanvasText; }
   .pe-dot { fill: Canvas; stroke: CanvasText; }
   .pe-pt.pe-sel .pe-dot { fill: Highlight; }
 }
 
-.calib-grid { display: grid; grid-template-columns: max-content minmax(180px, 320px); gap: 0.6rem 1rem; align-items: center; margin: 1rem 0; }
+/* =========================================================================
+   Calibration form and full-window aim test
+   ========================================================================= */
+.calib-grid { display: grid; grid-template-columns: max-content minmax(180px, 340px); gap: var(--s3) var(--s4); align-items: center; margin: var(--s4) 0; }
 .calib-grid .span { grid-column: 1 / -1; }
 .calib-grid .label { font-weight: 600; }
-h3 { font-size: 1.05rem; margin: 1rem 0 0.25rem; }
-details { margin-top: 1.5rem; }
-summary { cursor: pointer; font-weight: 600; }
-table.results { border-collapse: collapse; min-width: 340px; }
-table.results th, table.results td { text-align: left; padding: 0.3rem 0.8rem 0.3rem 0; border-bottom: 1px solid var(--border); }
-table.results caption { text-align: left; caption-side: bottom; padding-top: 0.4rem; }
 
-.analysis { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.analysis table.results { margin: 0.75rem 0; }
-h4 { margin: 1rem 0 0.25rem; font-size: 1rem; }
-td.sig { font-weight: 700; color: var(--accent); }
-
-.calib-overlay { position: fixed; inset: 0; z-index: 100; background: #15171c; color: #eceef2; }
+/* The test is always dark, whatever the app theme. */
+.calib-overlay {
+  --ov-bg: oklch(17% 0.01 var(--hue));
+  --ov-panel: oklch(21% 0.012 var(--hue) / 0.96);
+  --ov-ink: oklch(94% 0.008 var(--hue));
+  --ov-ink-2: oklch(76% 0.012 var(--hue));
+  --ov-rule: oklch(34% 0.014 var(--hue));
+  position: fixed; inset: 0; z-index: var(--z-modal);
+  background: var(--ov-bg); color: var(--ov-ink);
+}
 .calib-stage { position: absolute; inset: 0; }
 .calib-stage canvas { display: block; }
-.crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 1px #000; pointer-events: none; }
-.calib-hud { position: absolute; top: 12px; left: 16px; margin: 0; font-weight: 600; text-shadow: 0 1px 2px #000; pointer-events: none; }
-.calib-fps { left: auto; right: 16px; font-variant-numeric: tabular-nums; }
-.calib-pause { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(20, 21, 24, 0.94); border: 1px solid #3a3e47; border-radius: 10px; padding: 1.25rem 1.5rem; max-width: 420px; text-align: center; }
-.calib-pause[hidden] { display: none; }
+.crosshair {
+  position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  background: oklch(98% 0.005 var(--hue)); border-radius: 50%;
+  box-shadow: 0 0 0 1px oklch(12% 0.01 var(--hue)); pointer-events: none;
+}
+.calib-hud { position: absolute; top: var(--s3); left: var(--s4); margin: 0; font-weight: 600; pointer-events: none; }
+.calib-fps { left: auto; right: var(--s4); font-variant-numeric: tabular-nums; color: var(--ov-ink-2); }
+.calib-pause {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: var(--ov-panel); border: 1px solid var(--ov-rule); border-radius: var(--r-outer);
+  padding: var(--s5); max-width: 520px; text-align: center;
+}
+.calib-pause h2 { color: var(--ov-ink); }
 .calib-pause .actions { justify-content: center; }
-.calib-pause { max-width: 520px; }
-.calib-pause .rules { text-align: left; margin: 0.5rem 0 0.75rem; padding-left: 1.2rem; line-height: 1.45; }
-.calib-pause .rules li { margin-bottom: 0.35rem; }
-.calib-pause .small { font-size: 0.9rem; color: #a6abb5; }
+.calib-pause .rules { text-align: left; margin: var(--s2) 0 var(--s3); padding-left: var(--s5); }
+.calib-pause .rules li { margin-bottom: var(--s1); }
+.calib-pause .small { font-size: 0.875rem; color: var(--ov-ink-2); }
+.calib-pause button { background: var(--ov-panel); color: var(--ov-ink); border-color: var(--ov-rule); }
+.calib-pause button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

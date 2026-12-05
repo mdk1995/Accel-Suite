@@ -345,3 +345,59 @@ export function tune(runs: TuningRun[], current: Directional, options: Partial<T
     flicksForOnePercent,
   };
 }
+
+// ---------- correction scale ----------
+
+/** Allowed correction scale (0 = no change, 1 = as suggested, 5 = five times the change). */
+export const SCALE_RANGE: [number, number] = [0, 5];
+/** Upper limit when the user unlocks the scale to experiment. RawAccel's own limits still apply. */
+export const UNLOCKED_SCALE_MAX = 50;
+/** RawAccel's accepted ranges (match the Rust-side validation). */
+const RATIO_LIMITS: [number, number] = [0.5, 2];
+const ROTATION_LIMIT = 45;
+
+export interface ScaledProposal {
+  settings: Directional;
+  /** Change per half-axis versus current, as a fraction. */
+  change: Record<HalfAxis, number>;
+  /** On-screen rotation change, degrees (counter-clockwise positive). */
+  rotationChange: number;
+  /** True if a value hit RawAccel's limits and was held there. */
+  limited: boolean;
+}
+
+/**
+ * Multiplies the suggested correction by `scale`. Gains scale in log space, so
+ * ×2 means twice the change in each direction (1.02 becomes 1.0404), and the
+ * overall sensitivity stays the same. Rotation scales linearly. Results are
+ * kept inside RawAccel's accepted ranges.
+ */
+export function scaledProposal(r: TuningResult, scale: number, maxScale = SCALE_RANGE[1]): ScaledProposal {
+  const s = Math.min(maxScale, Math.max(SCALE_RANGE[0], Number.isFinite(scale) ? scale : 1));
+  const cur = gains(r.current);
+  const g = {} as Record<HalfAxis, number>;
+  for (const h of HALF_AXES) g[h] = cur[h] * Math.pow(1 + r.axes[h].proposed, s);
+  // Keep overall sensitivity (geometric mean of the four gains).
+  const gm = (x: Record<HalfAxis, number>) => Math.pow(HALF_AXES.reduce((p, h) => p * x[h], 1), 0.25);
+  const k = gm(cur) / gm(g);
+  for (const h of HALF_AXES) g[h] *= k;
+
+  const rotationChange = r.rotation.proposed * s;
+  const wantRot = (screenRotation(r.current.rotation) + rotationChange) / RAWACCEL_ROTATION_SIGN;
+  const raw = fromGains(g, wantRot);
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const settings: Directional = {
+    sensitivity: raw.sensitivity,
+    lrRatio: clamp(raw.lrRatio, ...RATIO_LIMITS),
+    yxRatio: clamp(raw.yxRatio, ...RATIO_LIMITS),
+    udRatio: clamp(raw.udRatio, ...RATIO_LIMITS),
+    rotation: clamp(raw.rotation, -ROTATION_LIMIT, ROTATION_LIMIT),
+  };
+  const limited =
+    settings.lrRatio !== raw.lrRatio || settings.yxRatio !== raw.yxRatio ||
+    settings.udRatio !== raw.udRatio || settings.rotation !== raw.rotation;
+  const fin = gains(settings);
+  const change = {} as Record<HalfAxis, number>;
+  for (const h of HALF_AXES) change[h] = fin[h] / cur[h] - 1;
+  return { settings, change, rotationChange, limited };
+}

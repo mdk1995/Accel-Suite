@@ -8,8 +8,11 @@ import { compareGroups } from "./compare";
 import { settingsKey } from "./fit";
 import { analyzeRuns, median } from "./metrics";
 import type { RunData } from "./runner";
-import { Directional, HALF_AXES, HalfAxis, NEUTRAL, TuningResult, TuningRun, directionalOf } from "./tuning";
-import type { TuneRequest } from "./tuning.worker";
+import {
+  Directional, HALF_AXES, HalfAxis, NEUTRAL, SCALE_RANGE, ScaledProposal, TuningResult, TuningRun, UNLOCKED_SCALE_MAX,
+  directionalOf, scaledProposal,
+} from "./tuning";
+import type { TuneRequest, TuneResponse } from "./tuning.worker";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -45,8 +48,8 @@ const turn = (deg: number) => (Math.abs(deg) < 0.005 ? "0°" : `${Math.abs(deg).
 
 function describeSettings(c: Curve | null | undefined): string {
   if (!c) return "Not recorded";
-  return `Sens ${c.sensitivity.toFixed(3)} · Y/X ${c.yxRatio.toFixed(3)} · L/R ${c.lrRatio.toFixed(3)} · U/D ${c.udRatio.toFixed(3)}` +
-    (c.rotation ? ` · rot ${c.rotation.toFixed(1)}°` : "");
+  return `Sens ${c.sensitivity.toFixed(3)}, Y/X ${c.yxRatio.toFixed(3)}, L/R ${c.lrRatio.toFixed(3)}, U/D ${c.udRatio.toFixed(3)}` +
+    (c.rotation ? `, rotation ${c.rotation.toFixed(1)}°` : "");
 }
 
 const protocolLabel = (p: number | undefined) => ((p ?? 1) >= 2 ? "Fast, focused" : "None (older run)");
@@ -184,6 +187,15 @@ function currentDirectional(): Directional {
   return active ? directionalOf(active) : NEUTRAL;
 }
 
+const SCALE_KEY = "tuning-scale";
+let scale = 1;
+/** In separate mode: which run's result is shown in the details. */
+let shownRunId: string | null = null;
+let shownLabel = "";
+
+const mode = () =>
+  (document.querySelector<HTMLInputElement>('input[name="tu-mode"]:checked')?.value ?? "combined") as "combined" | "separate";
+
 function compute() {
   const runs: TuningRun[] = [...entries.values()].map((e) => ({
     id: e.name,
@@ -203,33 +215,90 @@ function compute() {
       halfLifeDays: halfLife ? Number(halfLife) : null,
       assumeNeutralUnknown: $<HTMLInputElement>("tu-assume").checked,
     },
+    separate: mode() === "separate",
   };
   $("an-verdict").textContent = "Calculating…";
   $("an-verdict").setAttribute("aria-busy", "true");
   const w = getWorker();
-  w.onmessage = (ev: MessageEvent<{ id: number; result?: TuningResult; error?: string }>) => {
+  w.onmessage = (ev: MessageEvent<TuneResponse>) => {
     if (ev.data.id !== requestId) return; // a newer request is on its way
     $("an-verdict").removeAttribute("aria-busy");
-    if (ev.data.error || !ev.data.result) {
+    if (ev.data.error) {
       $("an-verdict").textContent = `Couldn't calculate: ${ev.data.error}`;
       return;
     }
-    renderResult(ev.data.result);
+    if (ev.data.perRun) renderPerRun(ev.data.perRun);
+    else if (ev.data.result) {
+      $("tu-sep-wrap").hidden = true;
+      renderResult(ev.data.result, "");
+    }
   };
   w.postMessage(req);
 }
 
-function renderResult(r: TuningResult) {
+/** Separate mode: one row per run; "Show" puts that run's result in the details. */
+function renderPerRun(list: NonNullable<TuneResponse["perRun"]>) {
+  $("tu-sep-wrap").hidden = false;
+  const body = $("tu-sep");
+  body.replaceChildren();
+  if (!list.length) {
+    body.innerHTML = `<tr><td colspan="5" class="hint">No runs ticked.</td></tr>`;
+    $("an-verdict").textContent = "Tick one or more runs above.";
+    $("an-details").hidden = true;
+    return;
+  }
+  const label = (t: number) => new Date(t).toLocaleString();
+  for (const { runId, createdAt, result } of list) {
+    const tr = document.createElement("tr");
+    const largest = result.ok ? Math.max(...HALF_AXES.map((h) => Math.abs(result.axes[h].proposed))) : NaN;
+    const cells = [
+      label(createdAt),
+      String(result.trials),
+      result.ok ? signedAbs(largest) : "Not enough flicks",
+      result.ok ? `±${(result.resolution * 100).toFixed(1)}%` : "None",
+    ];
+    cells.forEach((text, i) => {
+      const c = document.createElement(i === 0 ? "th" : "td");
+      if (i === 0) c.setAttribute("scope", "row");
+      c.textContent = text;
+      tr.append(c);
+    });
+    const td = document.createElement("td");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Show";
+    btn.disabled = !result.ok;
+    btn.setAttribute("aria-label", `Show the run from ${label(createdAt)}`);
+    btn.addEventListener("click", () => {
+      shownRunId = runId;
+      renderResult(result, `Run from ${label(createdAt)}: `);
+      $("an-details").scrollIntoView({ block: "nearest" });
+    });
+    td.append(btn);
+    tr.append(td);
+    if (runId === shownRunId) tr.classList.add("pe-row-sel");
+    body.append(tr);
+  }
+  const pick = list.find((x) => x.runId === shownRunId && x.result.ok) ?? list.find((x) => x.result.ok) ?? list[0];
+  shownRunId = pick.runId;
+  renderResult(pick.result, `Run from ${label(pick.createdAt)}: `);
+}
+
+const signedAbs = (v: number) => `${(v * 100).toFixed(2)}%`;
+
+function renderResult(r: TuningResult, label: string) {
   lastResult = r;
+  shownLabel = label;
   const unknown = [...entries.values()].filter((e) => included[e.name] && !e.data.rawaccel).length;
   let verdict = r.message;
   if (!r.ok && unknown && !$<HTMLInputElement>("tu-assume").checked) {
-    verdict += ` ${unknown} selected run(s) have no recorded RawAccel settings — tick the box above if they were played on neutral settings.`;
+    verdict += ` ${unknown} selected run(s) have no recorded RawAccel settings. Tick the box above if they were played on neutral settings.`;
   }
-  $("an-verdict").textContent = r.ok ? `${verdict} (${r.runsUsed} runs, ${r.trials} flicks.)` : verdict;
+  $("an-verdict").textContent = label + (r.ok ? `${verdict} (${r.runsUsed} run${r.runsUsed === 1 ? "" : "s"}, ${r.trials} flicks.)` : verdict);
   $("an-details").hidden = !r.ok;
   if (!r.ok) return;
 
+  const sp = scaledProposal(r, scale, maxScale());
   const body = $("an-k");
   body.replaceChildren();
   const row = (cells: string[]) => {
@@ -244,11 +313,12 @@ function renderResult(r: TuningResult) {
   };
   for (const h of HALF_AXES) {
     const a = r.axes[h];
-    row([AXIS_NAMES[h], signed(a.measured), `${signed(a.ci[0])} … ${signed(a.ci[1])}`, `${Math.round(a.weight * 100)}%`, signed(a.proposed)]);
+    row([AXIS_NAMES[h], signed(a.measured), `${signed(a.ci[0])} to ${signed(a.ci[1])}`, `${Math.round(a.weight * 100)}%`,
+      signed(a.proposed), signed(sp.change[h], 4)]);
   }
   const rot = r.rotation;
-  row(["Rotation (turn needed)", turn(rot.measured), `${rot.ci[0].toFixed(2)}° … ${rot.ci[1].toFixed(2)}° (+ = counter-clockwise)`,
-    `${Math.round(rot.weight * 100)}%`, turn(rot.proposed)]);
+  row(["Rotation (turn needed)", turn(rot.measured), `${rot.ci[0].toFixed(2)}° to ${rot.ci[1].toFixed(2)}° (positive is counter-clockwise)`,
+    `${Math.round(rot.weight * 100)}%`, turn(rot.proposed), turn(sp.rotationChange)]);
 
   $("tu-precision").textContent =
     `Precision: each direction is resolved to about ±${(r.resolution * 100).toFixed(1)}% (95%) from ` +
@@ -257,25 +327,29 @@ function renderResult(r: TuningResult) {
       ? `About ${r.flicksForOnePercent} more flicks (≈${Math.ceil(r.flicksForOnePercent / 80)} Standard runs) would reach ±1%.`
       : "That's within ±1%.");
 
-  const change = Math.max(...HALF_AXES.map((h) => Math.abs(r.axes[h].proposed)));
-  const anything = change >= 0.001 || Math.abs(rot.proposed) >= 0.05;
+  const anything = scale > 0 && (HALF_AXES.some((h) => Math.abs(sp.change[h]) > 0) || Math.abs(sp.rotationChange) > 0);
   $("an-apply").hidden = !anything;
   $("an-verify").hidden = true;
   $("an-apply-status").textContent = "";
-  if (anything) renderApply(r);
+  if (anything) renderApply(r, sp);
 }
 
-function renderApply(r: TuningResult) {
-  const c = r.current, p = r.proposed;
-  const ch = (label: string, a: number, b: number, d = 4) => `${label} ${a.toFixed(d)} → ${b.toFixed(d)}`;
+function renderApply(r: TuningResult, sp: ScaledProposal) {
+  const c = r.current, p = sp.settings;
+  const sgn = (v: number, digits: number, unit: string) =>
+    `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}${unit}`;
+  // Each line shows the change too: percent for multipliers, degrees for rotation.
+  const ch = (label: string, a: number, b: number) => `${label} ${a.toFixed(6)} → ${b.toFixed(6)} (${sgn((b / a - 1) * 100, 4, "%")})`;
   $("an-new").textContent = [
     ch("Sensitivity", c.sensitivity, p.sensitivity),
     ch("Y/X", c.yxRatio, p.yxRatio),
     ch("L/R", c.lrRatio, p.lrRatio),
     ch("U/D", c.udRatio, p.udRatio),
-    ch("Rotation", c.rotation, p.rotation, 2),
-  ].join(" · ");
+    `Rotation ${c.rotation.toFixed(3)}° → ${p.rotation.toFixed(3)}° (${sgn(p.rotation - c.rotation, 3, "°")})`,
+  ].join("; ");
   const notes: string[] = [];
+  if (scale !== 1) notes.push(`Scaled to ${scale}× the suggested correction.`);
+  if (sp.limited) notes.push("Some values reached RawAccel's limits (ratios 0.5 to 2, rotation ±45°) and were held there.");
   if (!active) notes.push("Your current RawAccel settings couldn't be read, so this assumes neutral settings. Set the RawAccel folder in Setup to apply.");
   if (active && active.mode !== "noaccel") {
     notes.push("Your curve uses acceleration; the rebalance is applied on top of it, and the next run will show how it lands.");
@@ -287,6 +361,49 @@ function renderApply(r: TuningResult) {
   for (const id of ["an-save", "an-save-apply"]) $<HTMLButtonElement>(id).disabled = !active;
 }
 
+const UNLOCK_KEY = "tuning-scale-unlocked";
+let unlocked = false;
+/** Highest scale allowed right now: 5×, or 50× when unlocked. */
+const maxScale = () => (unlocked ? UNLOCKED_SCALE_MAX : SCALE_RANGE[1]);
+
+/** Scale controls: slider (0.1 steps) and an exact number box, kept in sync. */
+function initScale() {
+  const range = $<HTMLInputElement>("tu-scale-range");
+  const num = $<HTMLInputElement>("tu-scale");
+  const unlock = $<HTMLInputElement>("tu-scale-unlock");
+  unlocked = localStorage.getItem(UNLOCK_KEY) === "1";
+  unlock.checked = unlocked;
+  const applyLimits = () => {
+    range.max = num.max = String(maxScale());
+  };
+  applyLimits();
+  const stored = Number(localStorage.getItem(SCALE_KEY) ?? "1");
+  scale = Number.isFinite(stored) ? Math.min(maxScale(), Math.max(SCALE_RANGE[0], stored)) : 1;
+  range.value = num.value = String(scale);
+  const set = (v: number, from: HTMLInputElement | null) => {
+    if (!Number.isFinite(v)) return;
+    scale = Math.min(maxScale(), Math.max(SCALE_RANGE[0], v));
+    localStorage.setItem(SCALE_KEY, String(scale));
+    if (from !== range) range.value = String(scale);
+    if (from !== num) num.value = String(scale);
+    if (lastResult?.ok) renderResult(lastResult, shownLabel);
+  };
+  unlock.addEventListener("change", () => {
+    unlocked = unlock.checked;
+    localStorage.setItem(UNLOCK_KEY, unlocked ? "1" : "0");
+    applyLimits();
+    set(scale, null); // locking again brings the scale back to 5× or less
+  });
+  range.addEventListener("input", () => set(Number(range.value), range));
+  num.addEventListener("input", () => {
+    if (num.value.trim() !== "" && num.checkValidity()) set(Number(num.value), num);
+  });
+  num.addEventListener("change", () => {
+    set(Number(num.value), num);
+    num.value = String(scale); // show the clamped value
+  });
+}
+
 async function save(apply: boolean) {
   const status = $("an-apply-status");
   const name = $<HTMLInputElement>("an-name").value.trim();
@@ -295,7 +412,7 @@ async function save(apply: boolean) {
     status.textContent = "Enter a profile name.";
     return;
   }
-  const p = lastResult.proposed;
+  const p = scaledProposal(lastResult, scale, maxScale()).settings;
   const curve: Curve = { ...active, sensitivity: p.sensitivity, yxRatio: p.yxRatio, lrRatio: p.lrRatio, udRatio: p.udRatio, rotation: p.rotation };
   const btns = [$<HTMLButtonElement>("an-save"), $<HTMLButtonElement>("an-save-apply")];
   btns.forEach((b) => (b.disabled = true));
@@ -305,12 +422,13 @@ async function save(apply: boolean) {
     if (apply) {
       status.textContent = "Saved. Applying… (the driver takes about a second)";
       await invoke("apply_curve", { curve });
+      document.dispatchEvent(new Event("rawaccel-applied"));
       active = curve; // what the next run will record
       status.textContent = `Profile "${name}" saved and applied.`;
       $("an-verify").hidden = false;
       document.dispatchEvent(new Event("rawaccel-setup-changed")); // refresh the "settings recorded" line
     } else {
-      status.textContent = `Profile "${name}" saved. Apply it from the Profiles tab when you're ready.`;
+      status.textContent = `Profile "${name}" saved. Apply it from the Curve tab's Profiles list when you're ready.`;
     }
   } catch (e) {
     status.textContent = `Not done: ${e}`;
@@ -340,8 +458,8 @@ function renderCompare() {
   const rows: [string, string, string][] = [
     ["Runs / flicks", `${c.before.runs} / ${c.before.flicks}`, `${c.after.runs} / ${c.after.flicks}`],
     ["Hit rate", pct(c.before.hitRate), pct(c.after.hitRate)],
-    ["Median error", `${c.before.medianErrorDeg.toFixed(2)}° (${c.before.medianErrorCI.map((v) => v.toFixed(2)).join("–")})`,
-      `${c.after.medianErrorDeg.toFixed(2)}° (${c.after.medianErrorCI.map((v) => v.toFixed(2)).join("–")})`],
+    ["Median error", `${c.before.medianErrorDeg.toFixed(2)}° (${c.before.medianErrorCI.map((v) => v.toFixed(2)).join(" to ")})`,
+      `${c.after.medianErrorDeg.toFixed(2)}° (${c.after.medianErrorCI.map((v) => v.toFixed(2)).join(" to ")})`],
     ["Median time", `${Math.round(c.before.medianShotMs)} ms`, `${Math.round(c.after.medianShotMs)} ms`],
     ["First-flick reach", pct(c.before.overallReach), pct(c.after.overallReach)],
     ["Direction spread", pct(c.before.spread), pct(c.after.spread)],
@@ -357,7 +475,7 @@ function renderCompare() {
   }
   const verdict = {
     better: "Precision clearly improved.",
-    worse: "Precision clearly got worse — consider going back to your previous profile.",
+    worse: "Precision clearly got worse. Consider going back to your previous profile.",
     "no clear change": "No clear change in precision yet; more runs make this more certain.",
   }[c.precisionVerdict];
   $("an-compare-caption").textContent =
@@ -377,6 +495,17 @@ export function initAnalysis(h: { startTest(): void }) {
     saveOptions();
     compute();
   });
+  // Combined or separate: remembered, and recomputed on change.
+  const storedMode = localStorage.getItem("tuning-mode");
+  const radio = document.querySelector<HTMLInputElement>(`input[name="tu-mode"][value="${storedMode}"]`);
+  if (radio) radio.checked = true;
+  document.querySelectorAll<HTMLInputElement>('input[name="tu-mode"]').forEach((r) =>
+    r.addEventListener("change", () => {
+      localStorage.setItem("tuning-mode", mode());
+      compute();
+    }),
+  );
+  initScale();
   $("an-save").addEventListener("click", () => save(false));
   $("an-save-apply").addEventListener("click", () => save(true));
   $("an-verify-btn").addEventListener("click", () => hooks.startTest());

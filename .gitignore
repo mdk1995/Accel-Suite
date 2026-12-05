@@ -17,3 +17,4 @@ desktop.ini
 
 # Local test fixtures (copies of personal calibration runs)
 public/__mock/
+src-tauri/target-dist/

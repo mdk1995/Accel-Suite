@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TrialMetrics } from "./metrics";
 import { RAWACCEL_ROTATION_SIGN } from "./fit";
 import { BALANCED, K, PlayerModel, syntheticMetrics } from "./test-utils";
-import { Directional, HALF_AXES, NEUTRAL, TuningRun, gains, tune } from "./tuning";
+import { Directional, HALF_AXES, NEUTRAL, TuningRun, UNLOCKED_SCALE_MAX, gains, scaledProposal, tune } from "./tuning";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 5);
@@ -161,5 +161,55 @@ describe("tune: robustness and limits", () => {
     // RawAccel's positive rotation is clockwise on screen.
     expect(r.proposed.rotation).toBeGreaterThan(0.8);
     expect(r.proposed.rotation).toBeLessThan(2.5);
+  });
+});
+
+describe("scaledProposal (correction scale)", () => {
+  const r = tune([run("a", { ...downWeak(0.96), rotationDeg: 2 }, NEUTRAL, 501), run("b", { ...downWeak(0.96), rotationDeg: 2 }, NEUTRAL, 502)], NEUTRAL, { now: NOW });
+  const gm = (d: Directional) => Math.pow(HALF_AXES.reduce((p, h) => p * gains(d)[h], 1), 0.25);
+
+  it("×1 is the suggestion, ×0 changes nothing", () => {
+    const one = scaledProposal(r, 1);
+    for (const k of ["sensitivity", "lrRatio", "yxRatio", "udRatio", "rotation"] as const) {
+      expect(one.settings[k]).toBeCloseTo(r.proposed[k], 10);
+    }
+    const zero = scaledProposal(r, 0);
+    for (const h of HALF_AXES) expect(zero.change[h]).toBeCloseTo(0, 12);
+    expect(zero.settings.rotation).toBeCloseTo(0, 12);
+  });
+
+  it("×2 doubles each change (in log space) and keeps overall sensitivity", () => {
+    const one = scaledProposal(r, 1), two = scaledProposal(r, 2);
+    for (const h of HALF_AXES) {
+      expect(Math.log1p(two.change[h])).toBeCloseTo(2 * Math.log1p(one.change[h]), 8);
+    }
+    expect(two.rotationChange).toBeCloseTo(2 * one.rotationChange, 10);
+    expect(gm(two.settings)).toBeCloseTo(gm(NEUTRAL), 10);
+  });
+
+  it("accepts fine values like 0.0001 and clamps the scale to 0–5", () => {
+    const tiny = scaledProposal(r, 0.0001);
+    expect(Math.abs(tiny.change.down)).toBeGreaterThan(0);
+    expect(Math.abs(tiny.change.down)).toBeLessThan(1e-5);
+    expect(scaledProposal(r, 9).change.down).toBeCloseTo(scaledProposal(r, 5).change.down, 12);
+    expect(scaledProposal(r, -1).change.down).toBeCloseTo(0, 12);
+  });
+
+  it("goes past 5× only when unlocked", () => {
+    const locked = scaledProposal(r, 10);
+    const unlocked = scaledProposal(r, 10, UNLOCKED_SCALE_MAX);
+    expect(locked.change.down).toBeCloseTo(scaledProposal(r, 5).change.down, 12);
+    expect(Math.log1p(unlocked.change.down)).toBeCloseTo(10 * Math.log1p(scaledProposal(r, 1).change.down), 6);
+    expect(scaledProposal(r, 999, UNLOCKED_SCALE_MAX).change.down).toBeCloseTo(scaledProposal(r, 50, UNLOCKED_SCALE_MAX).change.down, 12);
+  });
+
+  it("holds values at RawAccel's limits and says so", () => {
+    const big = tune([run("x", downWeak(0.6), NEUTRAL, 511), run("y", downWeak(0.6), NEUTRAL, 512)], NEUTRAL, { now: NOW, maxStep: 0.5 });
+    const p = scaledProposal(big, 5);
+    expect(p.limited).toBe(true);
+    for (const k of ["lrRatio", "yxRatio", "udRatio"] as const) {
+      expect(p.settings[k]).toBeGreaterThanOrEqual(0.5);
+      expect(p.settings[k]).toBeLessThanOrEqual(2);
+    }
   });
 });

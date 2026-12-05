@@ -299,12 +299,12 @@ export function combineWithCurrent(current: Curve, fit: FitResult): Combined {
     curve.yxRatio !== current.yxRatio * (k.down / k.right) ||
     curve.udRatio !== current.udRatio * (k.up / k.down)
   ) {
-    notes.push(`Some ratios hit the allowed range (${RATIO_RANGE[0]}–${RATIO_RANGE[1]}) and were limited.`);
+    notes.push(`Some ratios hit the allowed range (${RATIO_RANGE[0]} to ${RATIO_RANGE[1]}) and were limited.`);
   }
   if (current.mode !== "noaccel") {
     notes.push(
       "Your curve uses acceleration. Directional multipliers interact with it, so the real effect may differ " +
-        "slightly from the prediction — a verify run will show it.",
+        "slightly from the prediction; a verify run will show it.",
     );
   }
   return { curve, notes };

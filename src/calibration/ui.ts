@@ -47,10 +47,10 @@ function syncFpsInput() {
 function updateCm() {
   const s = readForm();
   const cm = cmPer360(s);
-  const turn = Number.isFinite(cm) && cm > 0 ? `${cm.toFixed(1)} cm per 360° turn` : "—";
+  const turn = Number.isFinite(cm) && cm > 0 ? `${cm.toFixed(1)} cm per 360° turn` : "Not available";
   const aspect = screen.width / screen.height;
   const hfov = horizontalFovOnScreen(s.fov, s.fovType, aspect);
-  $("c-cm").textContent = Number.isFinite(hfov) ? `${turn} · ${Math.round(hfov)}° horizontal on your screen` : turn;
+  $("c-cm").textContent = Number.isFinite(hfov) ? `${turn}, ${Math.round(hfov)}° horizontal field of view on your screen` : turn;
 }
 
 function setFov(fov: number, type?: FovType) {
@@ -139,7 +139,7 @@ export function initCalibration() {
     pause.hidden = false;
     run = new CalibrationRun($("calib-stage"), settings, {
       onProgress: (done, total, label) => {
-        $("calib-progress").textContent = label ? `${label} · ${done} / ${total}` : "";
+        $("calib-progress").textContent = label ? `${label}: ${done} of ${total}` : "";
       },
       onFps: (fps) => {
         $("calib-fps").textContent = `${fps} FPS`;
@@ -222,7 +222,7 @@ async function showResults(data: RunData) {
   $("calib-saved").textContent = (data.aborted ? "Test stopped early. " : "") + saved + "." + fpsNote + reach;
 
   const deg = (v: number | null, signed = false) =>
-    v == null ? "—" : `${signed && v > 0 ? "+" : ""}${v.toFixed(2)}°`;
+    v == null ? "None" : `${signed && v > 0 ? "+" : ""}${v.toFixed(2)}°`;
   const tbody = $("calib-table");
   tbody.replaceChildren();
   for (const row of quickSummary(data)) {
@@ -231,14 +231,14 @@ async function showResults(data: RunData) {
       DIR_NAMES[row.direction],
       `${row.hits} / ${row.trials}`,
       String(row.timeouts),
-      row.medianShotMs == null ? "—" : `${Math.round(row.medianShotMs)} ms`,
+      row.medianShotMs == null ? "None" : `${Math.round(row.medianShotMs)} ms`,
       deg(row.medianErrorDeg),
       deg(row.medianAlongDeg, true),
     ];
     const f = flick.get(row.direction);
     cells.push(
-      f ? `${pct(f.gain)} (${pct(f.gainCI[0])}–${pct(f.gainCI[1])})` : "—",
-      f ? deg(f.angleDeg, true) : "—",
+      f ? `${pct(f.gain)} (${pct(f.gainCI[0])} to ${pct(f.gainCI[1])})` : "None",
+      f ? deg(f.angleDeg, true) : "None",
     );
     cells.forEach((text, i) => {
       const cell = document.createElement(i === 0 ? "th" : "td");
@@ -248,4 +248,73 @@ async function showResults(data: RunData) {
     });
     tbody.append(tr);
   }
+
+  await showComparison(data);
+}
+
+/**
+ * "Compared with your previous run": accuracy, precision and the other
+ * measures, plus what changed in the RawAccel settings, so the effect of the
+ * last change is visible before applying the next suggestion.
+ */
+export async function showComparison(data: RunData) {
+  const box = $("calib-delta");
+  box.hidden = true;
+  if (data.aborted || !data.trials.some((t) => !t.warmup)) return;
+  const { previousRun, runDelta } = await import("./compare");
+
+  // Walk saved runs from newest to oldest until the previous comparable one.
+  let prev: RunData | null = null;
+  try {
+    const names = (await invoke<string[]>("list_calibration_runs")).slice().reverse();
+    for (const name of names) {
+      const r = await invoke<RunData>("load_calibration_run", { name });
+      if (r.createdAt === data.createdAt) continue; // this run
+      prev = previousRun(data, [r]);
+      if (prev) break;
+    }
+  } catch {
+    return; // no saved runs to compare with
+  }
+  if (!prev) return;
+
+  // Same choice as the tuning panel's "were on neutral RawAccel settings" box.
+  let assumeNeutral = false;
+  try {
+    assumeNeutral = !!JSON.parse(localStorage.getItem("tuning-options") ?? "{}").assume;
+  } catch {
+    /* default */
+  }
+  const d = runDelta(prev, data, assumeNeutral);
+  $("calib-delta-caption").textContent =
+    `Previous run: ${new Date(prev.createdAt).toLocaleString()}. Better and worse are judged per measure ` +
+    "(more hits is better, a smaller distance from centre is better, reach closer to 100% is better).";
+  const fill = (id: string, rows: typeof d.metrics) => {
+    const body = $(id);
+    body.replaceChildren();
+    for (const r of rows) {
+      const tr = document.createElement("tr");
+      const th = Object.assign(document.createElement("th"), { scope: "row", textContent: r.label });
+      const change = document.createElement("td");
+      change.textContent = r.verdict && r.verdict !== "same" ? `${r.change}, ${r.verdict}` : r.verdict === "same" ? `${r.change}, no change` : r.change;
+      if (r.verdict) change.dataset.verdict = r.verdict;
+      tr.append(
+        th,
+        Object.assign(document.createElement("td"), { textContent: r.prev }),
+        Object.assign(document.createElement("td"), { textContent: r.cur }),
+        change,
+      );
+      body.append(tr);
+    }
+  };
+  fill("calib-delta-metrics", d.metrics);
+  $("calib-delta-settings-wrap").hidden = !d.settingsKnown;
+  if (d.settingsKnown) fill("calib-delta-settings", d.settings);
+  $("calib-delta-note").textContent = !d.settingsKnown
+    ? "RawAccel settings weren't recorded for one of these runs, so setting changes can't be shown. If they were on " +
+      "neutral settings, tick that box under Precision tuning."
+    : !prev.rawaccel || !data.rawaccel
+      ? "Settings for the run without a record are shown as neutral, as set under Precision tuning."
+      : "";
+  box.hidden = false;
 }

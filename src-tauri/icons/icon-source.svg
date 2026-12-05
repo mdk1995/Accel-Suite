@@ -1,0 +1,13 @@
+<!-- Accel Suite icon source. Rendered to PNG by scripts/render-icon.ts, then
+     `npx tauri icon` makes every platform size from it (npm run icon).
+     Square white tile; a gold S-curve rising from bottom left to top right,
+     drawn over a minimal arrow cursor whose tip sits at the curve's top end. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <rect width="1024" height="1024" fill="#fbf8f1" />
+  <!-- Cursor first, so the curve is drawn on top of it. -->
+  <path transform="translate(700 196) scale(0.88)"
+        d="M0 0 L0 300 L72 232 L126 352 L178 328 L124 210 L222 210 Z"
+        fill="#fbf8f1" stroke="#c08a10" stroke-width="34" stroke-linejoin="round" />
+  <path d="M140 840 C 480 840 370 196 700 196"
+        fill="none" stroke="#c08a10" stroke-width="84" stroke-linecap="round" stroke-linejoin="round" />
+</svg>

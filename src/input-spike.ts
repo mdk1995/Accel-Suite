@@ -132,7 +132,7 @@ export function describe(r: SpikeResult): string {
   const ok = r.unadjusted === "granted" && r.rawUpdateSupported && r.rawUpdatePerSec >= 900;
   lines.push(
     ok
-      ? "Verdict: PASS — calibration can read raw input directly in the app."
+      ? "Verdict: pass. Calibration can read raw input directly in the app."
       : "Verdict: not passed yet. Move the mouse quickly in circles for a few seconds. If it still fails, the Rust Raw Input fallback is needed.",
   );
   return lines.join("\n");

@@ -1,8 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Curve, DEFAULT_CURVE, FIELDS, PRESETS, drawGraph, withLutData } from "./curve";
+import { Curve, DEFAULT_CURVE, FIELDS, PRESETS, withLutData } from "./curve";
+import { CurvePreview } from "./curve-preview";
 import { PointEditor } from "./point-editor";
 import { POINT_LIMITS, simplify, validatePoints } from "./spline";
 import { initCalibration } from "./calibration/ui";
+import { initAppearance } from "./appearance-ui";
+import { bindLiveToggles, initLiveSpeed, onLiveSpeed } from "./live-speed";
+import {
+  GlassMode, effectiveMode, glassMode, initWindowChrome, openColorSettings, setGlassMode, setTransparency,
+  transparency, windowsTransparencyOn,
+} from "./window-chrome";
 // The DPI module pulls in every OpenMouse driver; load it only when scanning.
 const loadDpi = () => import("./dpi");
 
@@ -99,14 +106,18 @@ function syncForm() {
     });
     pointEditor.set(curve.lutPoints, curve.lutInterp);
     showSpeedMarkers(loadSpeeds());
+    bindLiveToggles(); // the editor's toolbar has its own Live speed checkbox
   }
   renderFields();
   redraw();
 }
 
+// Preview chart for the built-in curve types (same chart shell as the point editor).
+const preview = new CurvePreview($("curve-preview"));
+
 function redraw() {
   if (curve.mode === "lut") return; // the point editor draws its own chart
-  $("graph-summary").textContent = drawGraph($<HTMLCanvasElement>("graph"), curve);
+  preview.setCurve({ ...curve });
 }
 
 // ---------- Speed test (point editor) ----------
@@ -121,12 +132,15 @@ function loadSpeeds(): SavedSpeeds | null {
   }
 }
 
+/** Measured-speed lines, shown on both charts so they read the same. */
 function showSpeedMarkers(s: SavedSpeeds | null) {
-  if (!s || !pointEditor) return;
-  pointEditor.setMarkers([
+  if (!s) return;
+  const markers = [
     { x: s.p95, label: `95%: ${s.p95.toFixed(0)}` },
-    { x: s.top, label: `top: ${s.top.toFixed(0)}` },
-  ]);
+    { x: s.top, label: `Top: ${s.top.toFixed(0)}` },
+  ];
+  pointEditor?.setMarkers(markers);
+  preview.setMarkers(markers);
 }
 
 {
@@ -188,12 +202,12 @@ function showSpeedMarkers(s: SavedSpeeds | null) {
     result.textContent =
       `Top speed ${s.top.toFixed(1)} counts/ms (fastest 0.1% of reports; single peak ${s.max.toFixed(1)}). ` +
       `95% of your movement is below ${s.p95.toFixed(1)}, typical ${s.median.toFixed(1)}. ` +
-      (range ? `Chart range set to 0–${range}. ` : "") +
+      (range ? `Chart range set to 0 to ${range}. ` : "") +
       (active
         ? s.approximate
-          ? "· Your active RawAccel acceleration was undone approximately."
-          : "· Your active RawAccel settings were taken into account."
-        : "· RawAccel settings couldn't be read, so speeds are as received.");
+          ? "Your active RawAccel acceleration was undone approximately."
+          : "Your active RawAccel settings were taken into account."
+        : "RawAccel settings couldn't be read, so speeds are as received.");
   });
 
   box.addEventListener("click", start);
@@ -281,6 +295,7 @@ $("curve-form").addEventListener("submit", async (e) => {
   status.textContent = "Applying… (the driver takes about a second)";
   try {
     status.textContent = await invoke<string>("apply_curve", { curve: ready });
+    document.dispatchEvent(new Event("rawaccel-applied"));
   } catch (err) {
     status.textContent = `Not applied: ${err}`;
   } finally {
@@ -325,7 +340,7 @@ function renderProfiles(list: Profile[]) {
   for (const p of list) {
     const li = document.createElement("li");
     const label = document.createElement("span");
-    label.textContent = `${p.name} — ${p.curve.mode}, sens ${p.curve.sensitivity}${p.dpi ? `, ${p.dpi} DPI` : ""}`;
+    label.textContent = `${p.name}: ${p.curve.mode}, sens ${p.curve.sensitivity}${p.dpi ? `, ${p.dpi} DPI` : ""}`;
     const load = document.createElement("button");
     load.textContent = "Load";
     load.setAttribute("aria-label", `Load profile ${p.name}`);
@@ -378,7 +393,7 @@ $("scan").addEventListener("click", async () => {
     ul.replaceChildren();
     for (const m of mice) {
       const li = document.createElement("li");
-      li.textContent = `${m.name} (${hex(m.vendorId)}:${hex(m.productId)}) — ${
+      li.textContent = `${m.name} (${hex(m.vendorId)}:${hex(m.productId)}): ${
         m.brand ? `supported: ${m.brand} driver` : "no OpenMouse driver"
       }`;
       ul.append(li);
@@ -429,7 +444,57 @@ initCalibration();
 
 // ---------- Init ----------
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+
+// Theme first (colours), then the window frame, which reports the Windows accent to it.
+initAppearance();
+
+// Window frame, glass and accent colour from Windows personalization.
+{
+  const select = $<HTMLSelectElement>("glass-mode");
+  const slider = $<HTMLInputElement>("glass-alpha");
+  const out = $("glass-alpha-out");
+  const help = () => {
+    const mode = effectiveMode();
+    const blurWanted = mode !== "clear";
+    $("glass-help").textContent =
+      "The accent colour comes from Settings > Personalization > Colors. Windows sets the blur strength and " +
+      "doesn't let apps lighten it; the slider changes how see-through and tinted the glass is. " +
+      (windowsTransparencyOn()
+        ? "Windows transparency effects are on, so blur works."
+        : blurWanted
+          ? "Windows transparency effects are off, and while they're off Windows draws blur as a solid colour. " +
+            "Turn them on, or choose Clear for see-through glass without blur."
+          : "Windows transparency effects are off, so Clear (no blur) is used. Turn them on to get blur.");
+  };
+  const showAlpha = () => (out.textContent = `${slider.value}%`);
+  select.value = glassMode();
+  slider.value = String(Math.round(transparency() * 100));
+  showAlpha();
+  select.addEventListener("change", async () => {
+    await setGlassMode(select.value as GlassMode);
+    help();
+  });
+  slider.addEventListener("input", () => {
+    showAlpha();
+    setTransparency(Number(slider.value) / 100);
+  });
+  // The backdrop is switched once the drag ends (turning it off at 0%).
+  slider.addEventListener("change", () => setGlassMode(glassMode()));
+  $("open-color-settings").addEventListener("click", () => {
+    openColorSettings().catch((e) => ($("glass-help").textContent = `Couldn't open Windows settings: ${e}`));
+  });
+  initWindowChrome(help).then(help);
+}
+
 syncForm();
+showSpeedMarkers(loadSpeeds());
+
+// Live mouse speed on whichever chart is showing.
+onLiveSpeed((s) => {
+  preview.setLive(s);
+  pointEditor?.setLive(s);
+});
+initLiveSpeed();
 refreshStatus().catch((e) => ($("driver-status").textContent = String(e)));
 invoke<Profile[]>("list_profiles").then(renderProfiles).catch(() => {});
 // The calibration analysis can create profiles too.

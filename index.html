@@ -8,17 +8,42 @@
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
-    <header>
-      <h1>Accel Suite</h1>
-      <p id="driver-status" class="status" aria-live="polite">Checking RawAccel driver…</p>
+    <!-- Custom title bar: the window has no system frame. Drag regions move the window;
+         double-clicking one maximizes. -->
+    <header class="titlebar" data-tauri-drag-region>
+      <!-- Same mark as the app icon (src-tauri/icons/icon-source.svg), without the tile. -->
+      <svg class="tb-icon" viewBox="90 140 830 750" aria-hidden="true" data-tauri-drag-region>
+        <path class="tb-icon-cursor" transform="translate(700 196) scale(0.88)"
+              d="M0 0 L0 300 L72 232 L126 352 L178 328 L124 210 L222 210 Z"
+              stroke="currentColor" stroke-width="34" stroke-linejoin="round" />
+        <path d="M140 840 C 480 840 370 196 700 196"
+              fill="none" stroke="currentColor" stroke-width="84" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <h1 data-tauri-drag-region>Accel Suite</h1>
+      <p id="driver-status" class="status" aria-live="polite" data-tauri-drag-region>Checking the RawAccel driver…</p>
+      <div class="tb-caption" role="group" aria-label="Window controls">
+        <!-- Glyphs: bold strokes with round caps and joins (bar, rounded square, X). -->
+        <button type="button" class="tb-btn" id="tb-min" aria-label="Minimize" title="Minimize">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg>
+        </button>
+        <button type="button" class="tb-btn" id="tb-max" aria-label="Maximize" title="Maximize" data-state="maximize">
+          <svg class="i-max" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5" /></svg>
+          <svg class="i-restore" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2.5" y="8.5" width="13" height="13" rx="3" />
+            <path d="M8.5 8.5V5.5a3 3 0 0 1 3-3h7a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-3" />
+          </svg>
+        </button>
+        <button type="button" class="tb-btn tb-close" id="tb-close" aria-label="Close" title="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+        </button>
+      </div>
     </header>
 
     <nav aria-label="Sections">
      <div role="tablist" aria-label="Sections">
       <button role="tab" id="tab-curve" aria-controls="panel-curve" aria-selected="true">Curve</button>
-      <button role="tab" id="tab-profiles" aria-controls="panel-profiles" aria-selected="false" tabindex="-1">Profiles</button>
       <button role="tab" id="tab-dpi" aria-controls="panel-dpi" aria-selected="false" tabindex="-1">DPI</button>
-      <button role="tab" id="tab-calibrate" aria-controls="panel-calibrate" aria-selected="false" tabindex="-1">Calibration</button>
+      <button role="tab" id="tab-calibrate" aria-controls="panel-calibrate" aria-selected="false" tabindex="-1" title="Dynamic Directional Aim">DDA</button>
       <button role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false" tabindex="-1">Setup</button>
      </div>
     </nav>
@@ -62,13 +87,10 @@
             <p id="apply-status" class="status" role="status" aria-live="polite"></p>
           </form>
 
-          <figure class="graph" id="graph-figure">
-            <canvas id="graph" width="560" height="380" role="img" aria-label="Sensitivity curve graph" aria-describedby="graph-summary"></canvas>
-            <figcaption>
-              Sensitivity multiplier vs. mouse speed (counts/ms). Approximate preview — RawAccel computes the exact curve.
-              <p id="graph-summary" class="hint"></p>
-            </figcaption>
-          </figure>
+          <section class="graph" id="graph-figure" aria-labelledby="cp-title">
+            <h3 id="cp-title">Curve</h3>
+            <div id="curve-preview"></div>
+          </section>
 
           <section id="point-editor-wrap" class="graph" aria-labelledby="pe-title" hidden>
             <h3 id="pe-title">Custom curve</h3>
@@ -90,28 +112,28 @@
               <p id="speed-result" class="status" role="status" aria-live="polite"></p>
             </div>
           </section>
+          <!-- Profiles live next to the curve they save and load. -->
+          <aside class="profiles" aria-labelledby="pf-title">
+            <h3 id="pf-title">Profiles</h3>
+            <form id="profile-form" class="stack">
+              <label for="profile-name">Save current curve as</label>
+              <input id="profile-name" maxlength="64" required placeholder="e.g. Valorant" />
+              <label for="profile-dpi">DPI (optional)</label>
+              <input id="profile-dpi" type="number" min="50" max="64000" step="50" placeholder="800" />
+              <button type="submit">Save profile</button>
+            </form>
+            <ul id="profile-list" class="list profile-list" aria-label="Saved profiles"></ul>
+            <p class="hint">Automatic switching per game is planned; profiles already store the game list.</p>
+          </aside>
         </div>
       </section>
 
-      <!-- PROFILES -->
-      <section role="tabpanel" id="panel-profiles" aria-labelledby="tab-profiles" hidden>
-        <h2 class="sr-only">Profiles</h2>
-        <form id="profile-form" class="row">
-          <label for="profile-name">Save current curve as</label>
-          <input id="profile-name" maxlength="64" required placeholder="e.g. Valorant" />
-          <label for="profile-dpi">DPI (optional)</label>
-          <input id="profile-dpi" type="number" min="50" max="64000" step="50" placeholder="800" />
-          <button type="submit">Save profile</button>
-        </form>
-        <ul id="profile-list" class="list" aria-label="Saved profiles"></ul>
-        <p class="hint">Automatic switching per game is planned; profiles already store the game list.</p>
-      </section>
 
       <!-- DPI -->
       <section role="tabpanel" id="panel-dpi" aria-labelledby="tab-dpi" hidden>
         <h2 class="sr-only">Mouse DPI</h2>
         <p class="hint">
-          Detects mice supported by the OpenMouse protocol library. Changing DPI from here is not enabled yet —
+          Detects mice supported by the OpenMouse protocol library. Changing DPI from here is not enabled yet:
           it is being built and tested before it ever writes to your mouse.
         </p>
         <p id="bridge-status" class="status" aria-live="polite"></p>
@@ -119,16 +141,27 @@
         <ul id="device-list" class="list" aria-label="Detected devices"></ul>
       </section>
 
-      <!-- CALIBRATION (input test for now) -->
+      <!-- DDA: Dynamic Directional Aim -->
       <section role="tabpanel" id="panel-calibrate" aria-labelledby="tab-calibrate" hidden>
-        <h2>Directional aim test</h2>
+        <h2>Dynamic Directional Aim (DDA)</h2>
+        <p class="hint">
+          <strong>What it does:</strong> Dynamic Directional Aim changes the sensitivity scale of your movements in each
+          direction based on how much you overshoot or undershoot. If your flicks up run long and your flicks left fall
+          short, it suggests RawAccel settings that even them out, so every direction lands the same.
+        </p>
+        <p class="hint">
+          <strong>How to use it:</strong> match your game's sensitivity, DPI and field of view below, then play a few
+          runs the way you normally aim. Under Precision tuning, review the suggestion, pick a correction scale and
+          apply it. Play another run: the results compare it with your previous run so you can see whether accuracy and
+          precision improved.
+        </p>
         <p class="hint">
           A short 3D flick test. A target appears; flick to it and shoot once within 1.5 seconds. Your view
-          recentres after every shot. Between targets there is a short pause where mouse movement is ignored — lift
+          recentres after every shot. Between targets there is a short pause where mouse movement is ignored, so lift
           and re-centre your mouse whenever you need.
         </p>
         <p class="hint">
-          <strong>How to play:</strong> flick as fast as you can while staying focused on the target — like a real
+          <strong>How to play:</strong> flick as fast as you can while staying focused on the target, like a real
           fight, not a precision exercise. Misses are fine. The goal is to capture how you actually aim in game, so
           play the same way every run.
         </p>
@@ -212,20 +245,37 @@
             </thead>
             <tbody id="calib-table"></tbody>
           </table>
+
+          <div id="calib-delta" hidden>
+            <h4>Compared with your previous run</h4>
+            <table class="results">
+              <caption id="calib-delta-caption" class="hint"></caption>
+              <thead><tr><th scope="col">Measure</th><th scope="col">Previous</th><th scope="col">This run</th><th scope="col">Change</th></tr></thead>
+              <tbody id="calib-delta-metrics"></tbody>
+            </table>
+            <div id="calib-delta-settings-wrap">
+              <table class="results">
+                <caption class="hint">RawAccel settings in each run.</caption>
+                <thead><tr><th scope="col">Setting</th><th scope="col">Previous</th><th scope="col">This run</th><th scope="col">Change</th></tr></thead>
+                <tbody id="calib-delta-settings"></tbody>
+              </table>
+            </div>
+            <p id="calib-delta-note" class="hint"></p>
+          </div>
         </div>
 
         <section id="calib-analysis" class="analysis" aria-labelledby="an-title">
           <h3 id="an-title">Precision tuning</h3>
           <p class="hint">
-            Combines the runs you choose below — even ones recorded with different RawAccel settings — and suggests
+            Combines the runs you choose below, even ones recorded with different RawAccel settings, and suggests
             a directional rebalance. Each direction is corrected in proportion to how precisely it's measured, so
-            small but real differences (1–5%) are acted on and noise isn't. Your overall sensitivity stays the same.
+            small but real differences (1 to 5%) are acted on and noise isn't. Your overall sensitivity stays the same.
           </p>
 
           <div class="row">
             <label for="tu-halflife">Weight recent runs more</label>
             <select id="tu-halflife">
-              <option value="">Off — all selected runs count equally</option>
+              <option value="">Off: all selected runs count equally</option>
               <option value="30">Older runs fade over ~30 days</option>
               <option value="14">Older runs fade over ~14 days</option>
               <option value="7">Older runs fade over ~7 days</option>
@@ -250,9 +300,51 @@
             <tbody id="tu-runs"></tbody>
           </table>
 
+          <fieldset class="choice">
+            <legend>Use the ticked runs</legend>
+            <label class="check"><input type="radio" name="tu-mode" value="combined" checked /> Combined, as one data set</label>
+            <label class="check"><input type="radio" name="tu-mode" value="separate" /> Each run separately</label>
+          </fieldset>
+
+          <div id="tu-sep-wrap" hidden>
+            <table class="results">
+              <caption class="hint">
+                Each ticked run on its own. A single run has fewer flicks, so its range is wider; choose Show to see
+                a run's details and apply it.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Run</th><th scope="col">Flicks</th><th scope="col">Largest change</th>
+                  <th scope="col">Precision</th><th scope="col"><span class="sr-only">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody id="tu-sep"></tbody>
+            </table>
+          </div>
+
           <p id="an-verdict" class="status" role="status" aria-live="polite"></p>
 
           <div id="an-details" hidden>
+            <div class="row">
+              <label for="tu-scale">Correction scale</label>
+              <input type="range" id="tu-scale-range" min="0" max="5" step="0.1" aria-label="Correction scale slider"
+                     aria-describedby="tu-scale-help" />
+              <input type="number" id="tu-scale" min="0" max="5" step="0.0001" aria-describedby="tu-scale-help" />
+              <span class="num" aria-hidden="true">×</span>
+            </div>
+            <p id="tu-scale-help" class="hint">
+              Multiplies the suggested correction: 0 changes nothing, 1 applies it as measured, 2 doubles it, up to 5.
+              Type an exact value such as 0.0001.
+            </p>
+            <label class="check">
+              <input type="checkbox" id="tu-scale-unlock" aria-describedby="tu-unlock-help" />
+              Unlock beyond 5× (up to 50×)
+            </label>
+            <p id="tu-unlock-help" class="hint">
+              For experimenting, or to feel that a change really reaches your mouse. Large scales exaggerate the
+              measured imbalance well past what was measured; RawAccel's own limits (ratios 0.5 to 2, rotation ±45°)
+              still apply. Turning this off brings the scale back to 5× or less.
+            </p>
             <table class="results">
               <caption class="hint">
                 Change per direction versus your current settings. "Applied" is how much of the measured change is
@@ -262,7 +354,7 @@
               <thead>
                 <tr>
                   <th scope="col">Direction</th><th scope="col">Measured</th><th scope="col">95% range</th>
-                  <th scope="col">Applied</th><th scope="col">Proposed change</th>
+                  <th scope="col">Applied</th><th scope="col">Suggested</th><th scope="col">With scale</th>
                 </tr>
               </thead>
               <tbody id="an-k"></tbody>
@@ -311,7 +403,7 @@
                aria-describedby="spike-help">Click here to start</div>
           <p id="spike-help" class="hint">
             The cursor is hidden while the check runs. Esc ends it. To measure a direction instead (for example to
-            check RawAccel's rotation), make one straight movement — such as along a ruler or your desk edge — then
+            check RawAccel's rotation), make one straight movement (along a ruler or your desk edge, for example), then
             press Esc and read "Movement direction".
           </p>
           <pre id="spike-result" class="spike-result" role="status" aria-live="polite"></pre>
@@ -330,8 +422,78 @@
         <p class="hint">
           Install the official signed RawAccel driver first, then open the RawAccel GUI once so it creates
           <code>settings.json</code>. Accel Suite edits a copy of that file and applies it with RawAccel's own
-          <code>writer.exe</code>. Each apply takes about one second — the driver enforces that delay.
+          <code>writer.exe</code>. Each apply takes about one second; the driver enforces that delay.
         </p>
+
+        <h3>Appearance</h3>
+        <p class="hint">
+          A theme sets the accent's colour; the app sets how light or dark it is, so every theme stays readable.
+        </p>
+        <div class="row">
+          <label for="th-theme">Theme</label>
+          <select id="th-theme"></select>
+          <button type="button" id="th-delete">Delete theme</button>
+        </div>
+        <div class="row">
+          <label for="th-scheme">Colour scheme</label>
+          <select id="th-scheme">
+            <option value="system">Follow Windows</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="th-accent-mode">Accent colour</label>
+          <select id="th-accent-mode">
+            <option value="windows">Windows accent colour</option>
+            <option value="custom">Custom</option>
+          </select>
+          <input type="color" id="th-accent" aria-label="Custom accent colour" />
+        </div>
+        <div class="row">
+          <label for="th-tint">Tint</label>
+          <input type="range" id="th-tint" min="0" max="200" step="10" aria-describedby="th-tint-help" />
+          <output id="th-tint-out" for="th-tint" class="num"></output>
+          <span id="th-tint-help" class="hint">How much the accent colours the greys: 0% is neutral grey.</span>
+        </div>
+        <div class="row">
+          <label for="th-contrast">Contrast</label>
+          <select id="th-contrast">
+            <option value="standard">Standard</option>
+            <option value="high">High</option>
+          </select>
+        </div>
+        <div class="row">
+          <label for="th-name">Save as</label>
+          <input id="th-name" maxlength="40" placeholder="My theme" />
+          <button type="button" id="th-save">Save theme</button>
+        </div>
+        <details>
+          <summary>Share a theme</summary>
+          <p class="hint">Copy puts the current theme on the clipboard as text. Paste someone else's theme text below to use it.</p>
+          <div class="row"><button type="button" id="th-copy">Copy current theme</button></div>
+          <label for="th-import">Theme text</label>
+          <textarea id="th-import" rows="6" spellcheck="false"></textarea>
+          <div class="row"><button type="button" id="th-import-btn">Use this theme</button></div>
+        </details>
+        <p id="th-status" class="status" role="status" aria-live="polite"></p>
+
+        <h3>Window</h3>
+        <div class="row">
+          <label for="glass-alpha">Transparency</label>
+          <input type="range" id="glass-alpha" min="0" max="90" step="5" aria-describedby="glass-help" />
+          <output id="glass-alpha-out" for="glass-alpha" class="num"></output>
+        </div>
+        <div class="row">
+          <label for="glass-mode">Glass style</label>
+          <select id="glass-mode" aria-describedby="glass-help">
+            <option value="follow">Follow Windows (blur when transparency effects are on)</option>
+            <option value="acrylic">Blur (acrylic)</option>
+            <option value="clear">Clear (see-through, no blur)</option>
+          </select>
+          <button type="button" id="open-color-settings">Open Windows colour settings</button>
+        </div>
+        <p id="glass-help" class="hint"></p>
       </section>
     </main>
 

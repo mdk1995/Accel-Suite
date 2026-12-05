@@ -119,6 +119,6 @@ export function validateSettings(s: TestSettings): string | null {
     return `FPS cap must be between ${FPS_CAP_RANGE.min} and ${FPS_CAP_RANGE.max}, or unlimited.`;
   }
   const cm = cmPer360(s);
-  if (cm < 5 || cm > 400) return `That works out to ${cm.toFixed(1)} cm/360°, which is outside the supported 5–400 cm range.`;
+  if (cm < 5 || cm > 400) return `That works out to ${cm.toFixed(1)} cm/360°, which is outside the supported range of 5 to 400 cm.`;
   return null;
 }
