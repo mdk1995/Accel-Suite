@@ -39,7 +39,7 @@ pub fn run() {
         .manage(mouse_monitor::MouseMonitor::default())
         .manage(hid_session::HidSessions::default())
         .setup(|_app| {
-            // Same starting size on every PC (1280×860 logical px, so display
+            // Same starting size on every PC (1440×720 logical px, so display
             // scaling doesn't change it), shrunk to fit small screens.
             {
                 use tauri::Manager;
@@ -47,8 +47,8 @@ pub fn run() {
                     if let Ok(Some(mon)) = win.current_monitor() {
                         let scale = mon.scale_factor();
                         let area = mon.work_area().size.to_logical::<f64>(scale);
-                        let w = 1280f64.min(area.width * 0.95);
-                        let h = 860f64.min(area.height * 0.95);
+                        let w = 1440f64.min(area.width * 0.95);
+                        let h = 720f64.min(area.height * 0.95);
                         let _ = win.set_size(tauri::LogicalSize::new(w, h));
                         let _ = win.center();
                     }
