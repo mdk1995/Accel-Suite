@@ -4,6 +4,8 @@ Accessible GUI for mouse acceleration curves (via the official, signed
 [RawAccel](https://github.com/RawAccelOfficial/rawaccel) driver) and
 mouse DPI (via [`@openmouse/protocol`](https://github.com/OpenMouse-Project/mouse-protocol)).
 
+![Accel Suite's Curve tab: a custom spline curve with live mouse speed shown under it](docs/screenshot.png)
+
 ## How it works
 
 | Part | How |
