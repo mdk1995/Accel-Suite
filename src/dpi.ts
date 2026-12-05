@@ -43,7 +43,8 @@ export interface MouseState {
 interface Client {
   open(): Promise<void>;
   close(): Promise<void>;
-  readStatus(): Promise<{ dpi: number; dpiY?: number; pollingRateHz?: number }>;
+  readStatus(): Promise<{ dpi: number; dpiY?: number; pollingRateHz?: number; activeProfile?: number | null }>;
+  setProfile?(profile: number): Promise<unknown>;
   setDpi?(dpi: number, dpiY?: number): Promise<number | void>;
   getUiHints?(): { dpiStageEditor?: { minDpi: number; maxDpi: number; stepDpi: number; dpiValues?: readonly number[] } };
 }
@@ -155,6 +156,13 @@ export class MouseConnection {
   async setDpi(dpi: number): Promise<number> {
     if (!this.client.setDpi) throw new Error("This mouse's driver can't set DPI.");
     const got: unknown = await this.retry(() => this.client.setDpi!(dpi));
+    // Some firmware (MCHOSE) stores the new stage value but keeps the sensor
+    // on the old one until the profile is loaded again. Re-selecting the
+    // active profile reloads it without changing anything else.
+    if (this.client.setProfile) {
+      const p = (await this.client.readStatus()).activeProfile;
+      if (p) await this.client.setProfile(p).catch(() => {});
+    }
     // Some drivers (MCHOSE, others) return nothing: ask the mouse instead.
     return typeof got === "number" ? got : (await this.client.readStatus()).dpi;
   }

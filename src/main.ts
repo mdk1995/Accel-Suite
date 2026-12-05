@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Curve, DEFAULT_CURVE, FIELDS, PRESETS, withLutData } from "./curve";
 import { CurvePreview } from "./curve-preview";
+import { initRangeFill } from "./range-fill";
+initRangeFill();
 import { PointEditor } from "./point-editor";
 import { POINT_LIMITS, simplify, validatePoints } from "./spline";
 import { initCalibration } from "./calibration/ui";

@@ -10,7 +10,7 @@
 import { View, decimalsFor, pan, ticks, zoomAt } from "./chart-view";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
-export const CHART_HEIGHT = 320; // px
+export const CHART_HEIGHT = 320; // px, fallback before the first measure
 // The top padding is a strip for the readout and marker labels, so neither covers the plot.
 export const PAD = { l: 56, r: 14, t: 52, b: 42 };
 const ZOOM_STEP = 1.25;
@@ -48,7 +48,7 @@ export class SvgChart {
   readonly overlay: SVGGElement;
   view: View = { x0: 0, x1: 100, y0: 0, y1: 2 };
   width = 520;
-  readonly height = CHART_HEIGHT;
+  height = CHART_HEIGHT;
   autoFit = true;
   markers: Marker[] = [];
 
@@ -65,7 +65,6 @@ export class SvgChart {
   constructor(container: HTMLElement, private opts: SvgChartOptions) {
     this.svg = document.createElementNS(SVG_NS, "svg");
     this.svg.setAttribute("class", "chart");
-    this.svg.setAttribute("height", String(CHART_HEIGHT));
     this.svg.setAttribute("role", "group");
     this.svg.setAttribute("aria-label", opts.label);
     container.append(this.svg);
@@ -197,8 +196,9 @@ export class SvgChart {
   // ---------- drawing ----------
   render() {
     // Measure on every render (resize callbacks can be delayed): 1 unit = 1 px.
-    const measured = Math.round(this.svg.getBoundingClientRect().width);
-    if (measured > 50) this.width = measured;
+    const box = this.svg.getBoundingClientRect();
+    if (box.width > 50) this.width = Math.round(box.width);
+    if (box.height > 50) this.height = Math.round(box.height); // set by CSS, grows with the window
     const W = this.width, H = this.height, v = this.view;
     this.svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     this.clipRect.setAttribute("x", String(PAD.l));

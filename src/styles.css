@@ -226,7 +226,7 @@ label { font-weight: 600; }
 label.check { font-weight: 400; display: flex; gap: var(--s2); align-items: center; }
 .field { display: flex; flex-direction: column; gap: var(--s1); }
 .pair { display: flex; gap: var(--s2); align-items: center; }
-.pair input[type="range"] { flex: 1; accent-color: var(--accent); min-height: 28px; }
+.pair input[type="range"] { flex: 1; min-height: 28px; }
 .pair input[type="number"] { width: 6.5rem; }
 input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 
@@ -375,3 +375,29 @@ td[data-verdict="worse"] { color: var(--warn); font-weight: 600; }
 .calib-pause button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Charts grow with the window: everything above and below them stays visible. */
+svg.chart { display: block; width: 100%; height: clamp(340px, calc(100vh - 330px), 760px); }
+
+/* Sliders: drawn here so the thumb travels the full track (the native one
+   leaves a strip of empty track past the thumb at max). --p is 0..1, kept in
+   sync by range-fill.ts. */
+input[type="range"] {
+  --thumb: 18px;
+  -webkit-appearance: none; appearance: none;
+  background: transparent; margin: 0; cursor: pointer; min-width: 0;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to right,
+    var(--accent) 0 calc(var(--thumb) / 2 + var(--p, 0) * (100% - var(--thumb))),
+    var(--rule) 0);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: var(--thumb); height: var(--thumb); margin-top: calc(3px - var(--thumb) / 2);
+  border-radius: 50%; background: var(--accent); border: 2px solid var(--paper);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+input[type="range"]:disabled { opacity: 0.5; cursor: default; }

@@ -13,9 +13,10 @@
     "windows": [
       {
         "title": "Accel Suite",
-        "width": 1000,
-        "height": 720,
+        "width": 1280,
+        "height": 860,
         "minWidth": 720,
+        "center": true,
         "minHeight": 560,
         "decorations": false,
         "transparent": true,
